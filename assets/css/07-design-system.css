@@ -377,3 +377,12 @@ html, body {
 }
 
 
+/* The sidebar and document area share one track at the existing 940px breakpoint. */
+@media (min-width:761px) and (max-width:940px) {
+  .app-shell main.wmk-v303-main { grid-template-columns: minmax(0,1fr) !important; }
+  .app-shell main.wmk-v303-main > .wmk-v303-document-workspace { order:4; }
+}
+@media (min-width:701px) and (max-width:1150px) {
+  .app-shell .wmk-smart-table .wmk-smart-action-area { flex-direction:column; }
+  .app-shell .wmk-smart-table .wmk-smart-primary { width:100%; }
+}
