@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { authApi } from '../../services/gas/authApi';
 import { adminApi } from '../../services/gas/adminApi';
+import type { AdminUserRpcRecord, WorkLinkRpcRecord } from '../../services/gas/rpcContracts';
 import { useAuthStore } from '../../stores/authStore';
 import './settings-page.css';
 
@@ -26,23 +27,8 @@ interface ApplicationSettings {
   admin?: AdminSnapshot | null;
 }
 
-interface AdminUser {
-  userId: string;
-  username: string;
-  name: string;
-  role: string;
-  email?: string;
-  department?: string;
-  active: boolean;
-  signatureConfigured: boolean;
-}
-
-interface WorkLink {
-  name: string;
-  url: string;
-  icon: string;
-  imageUrl?: string;
-}
+type AdminUser = AdminUserRpcRecord;
+type WorkLink = WorkLinkRpcRecord;
 
 interface TelegramSettings {
   enabled: boolean;
@@ -124,7 +110,7 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     let active = true;
     if (section === 'users' && isAdmin && !users.length) {
-      adminApi.listUsers(token).then((result) => { if (active) setUsers((result.users || []) as AdminUser[]); }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'โหลดรายชื่อผู้ใช้ไม่สำเร็จ'); });
+      adminApi.listUsers(token).then((result) => { if (active) setUsers(result.users || []); }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'โหลดรายชื่อผู้ใช้ไม่สำเร็จ'); });
     }
     if (section === 'telegram' && isAdmin) {
       adminApi.getTelegramSettings(token).then((raw) => {
@@ -136,7 +122,7 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
       }).catch((reason: unknown) => { if (active) setTelegramStatus(reason instanceof Error ? reason.message : 'โหลดการตั้งค่า Telegram ไม่สำเร็จ'); });
     }
     if (section === 'worklinks' && isClerk) {
-      adminApi.getWorkLinks(token).then((links) => { if (active) setWorkLinks((links || []) as WorkLink[]); }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'โหลดลิงก์งานไม่สำเร็จ'); });
+      adminApi.getWorkLinks(token).then((links) => { if (active) setWorkLinks(links || []); }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'โหลดลิงก์งานไม่สำเร็จ'); });
     }
     if (section === 'system' && isAdmin) {
       adminApi.refreshSystemStatus(token).then((raw) => { if (active) setSystemSnapshot((raw as { admin?: AdminSnapshot }).admin || null); }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'ตรวจสอบระบบไม่สำเร็จ'); });
@@ -190,8 +176,8 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
 
   async function saveLinks() {
     await runSave(async () => {
-      const result = await adminApi.saveWorkLinks(token, workLinks as unknown as Array<Record<string, unknown>>);
-      setWorkLinks(result as WorkLink[]);
+      const result = await adminApi.saveWorkLinks(token, workLinks);
+      setWorkLinks(result);
       return result;
     }, 'บันทึกลิงก์งานแล้ว');
   }
