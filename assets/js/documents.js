@@ -388,6 +388,7 @@
   }
 
   async function embedSignatureIntoAcknowledgementSlot(fileBase64, signatureDataUrl, slot) {
+    await window.wmkEnsureLibraries(['pdfLib']);
     const pdfDoc = await PDFLib.PDFDocument.load(fileBase64);
     const pages = pdfDoc.getPages();
     const page = pages[Number(slot.pageIndex) || 0];
