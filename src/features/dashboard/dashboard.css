@@ -1,0 +1,11 @@
+.wmk-document-row-actions { display:flex; flex-wrap:wrap; gap:6px; }
+
+.wmk-ack-filter-label { display:flex; min-width:190px; }
+.wmk-ack-filter { width:100%; min-height:42px; }
+.wmk-react-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 2px 4px; color:var(--wmk-text-muted,#71717a); font-size:13px; }
+.wmk-react-pagination-actions { display:flex; gap:8px; }
+.wmk-react-pagination .btn-page { min-height:36px; padding:7px 12px; border:1px solid var(--wmk-border,#e7e7e9); border-radius:9px; background:#fff; color:var(--wmk-text,#202124); font:inherit; cursor:pointer; }
+.wmk-react-pagination .btn-page:disabled { opacity:.45; cursor:not-allowed; }
+.wmk-ack-complete { display:block; color:#15803d; font-weight:700; }
+.wmk-ack-pending { display:block; color:#b91c1c; font-weight:700; }
+@media(max-width:640px) { .wmk-react-pagination { align-items:flex-start; flex-direction:column; } .wmk-react-pagination-actions { width:100%; } .wmk-react-pagination-actions .btn-page { flex:1; } .wmk-ack-filter-label { width:100%; } }
