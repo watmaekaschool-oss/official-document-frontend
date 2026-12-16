@@ -1,4 +1,5 @@
 import { callRpc } from './rpcApi';
+import type { WorkLinkRpcRecord } from './rpcContracts';
 import { dedupeRequest } from './requestDedup';
 
 export const adminApi = {
@@ -11,7 +12,7 @@ export const adminApi = {
   saveReceiveSettings: (token: string, payload: Record<string, unknown>) => callRpc('saveReceiveSettings', token, payload),
   refreshSystemStatus: (token: string) => callRpc('refreshAdminSystemStatus', token),
   getWorkLinks: (token: string) => dedupeRequest(`work-links:${token}`, () => callRpc('getWmkWorkLinks', token)),
-  saveWorkLinks: (token: string, payload: Array<Record<string, unknown>>) => callRpc('saveWmkWorkLinks', token, payload),
+  saveWorkLinks: (token: string, payload: WorkLinkRpcRecord[]) => callRpc('saveWmkWorkLinks', token, payload),
   getPaperStats: (token: string) => dedupeRequest(`paper-stats:${token}`, () => callRpc('wmkGetPaperStats', token)),
   startPaperSync: (token: string, force: boolean) => callRpc('wmkStartPaperSync', token, force),
   getTelegramPdf: (token: string, docId: string) => callRpc('getTelegramManualDocumentPdf', token, docId),
