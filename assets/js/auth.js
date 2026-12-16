@@ -95,9 +95,11 @@
             </div>
           </div>
           <form id="login-form" class="space-y-4">
-            <div><label class="font-semibold text-sm text-slate-700">ชื่อผู้ใช้</label><input id="login-username" class="input login-input mt-1" autocomplete="username" placeholder="กรุณากรอกชื่อผู้ใช้" required></div>
-            <div id="wmk-login-second" class="hidden"></div>
-            <button class="btn btn-primary login-submit w-full py-3" type="submit">เข้าสู่ระบบ / ถัดไป</button>
+            <div>
+              <label class="font-semibold text-sm text-slate-700" for="login-username">ชื่อผู้ใช้</label>
+              <input id="login-username" class="input login-input mt-1" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="กรุณากรอกชื่อผู้ใช้" required maxlength="80">
+            </div>
+            <button class="btn btn-primary login-submit w-full py-3" type="submit">เข้าสู่ระบบ</button>
           </form>
           <button id="mobile-access-help" class="login-help-link" type="button">เปิดไม่ได้ใน Google Chrome มือถือ?</button>
           <p class="text-xs text-slate-400 text-center mt-3">เวอร์ชัน ${escapeHtml(window.APP_BOOTSTRAP?.version || '')} · WMK Saraban 4.0.8</p>
@@ -105,34 +107,14 @@
       </div>`;
     const mobileHelpButton = document.getElementById('mobile-access-help');
     if (mobileHelpButton) mobileHelpButton.onclick = openMobileAccessHelp;
-    let loginMode='username';
-    const loginForm=document.getElementById('login-form');
-    const second=document.getElementById('wmk-login-second');
-    const loginName=document.getElementById('login-username');
+
+    const loginForm = document.getElementById('login-form');
+    const loginName = document.getElementById('login-username');
     const submit = loginForm.querySelector('button[type="submit"]');
-    const firstLabel = submit.textContent;
     const loginCard = loginForm.closest('.login-card');
     if (loginCard) loginCard.classList.add('wmk-login-enter');
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'btn btn-muted w-full';
-    back.textContent = '← กลับไปแก้ไขชื่อผู้ใช้';
-    back.hidden = true;
-    back.style.display = 'none';
-    loginForm.append(back);
+
     let busy = false;
-    function resetStep() {
-      loginMode = 'username';
-      second.replaceChildren();
-      second.classList.add('hidden');
-      back.hidden = true;
-      back.style.display = 'none';
-      loginName.readOnly = false;
-      submit.textContent = firstLabel;
-      loginName.focus();
-      loginName.select();
-    }
-    back.onclick = resetStep;
 
     async function completeWmkLogin_(result) {
       state.token = result.token;
@@ -147,66 +129,52 @@
       Swal.close();
     }
 
-    loginForm.addEventListener('submit',async(event)=>{
+    loginForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (busy) return;
-      loginName.value = loginName.value.trim();
-      if (!loginName.value) { resetStep(); return; }
-      busy = submit.disabled = back.disabled = true;
+
+      const username = String(loginName.value || '').trim();
+      loginName.value = username;
+      if (!username) {
+        loginName.focus();
+        return;
+      }
+
+      busy = true;
+      submit.disabled = true;
       submit.classList.add('is-loading');
       submit.setAttribute('aria-busy', 'true');
       loginName.readOnly = true;
+
       try {
-      if(loginMode==='username'){
         loading('กำลังตรวจสอบชื่อผู้ใช้...');
-        try{
-          const result=await gasCall('wmkLoginStep',loginName.value,webClientInfo_());
-          if (!loginForm.isConnected) return;
-
-          if (result?.success === true && result.mode === 'teacher') {
-            if (!result.token || !result.user) {
-              resetStep();
-              Swal.fire('เข้าสู่ระบบไม่สำเร็จ','ไม่สามารถสร้างเซสชันสำหรับบัญชีครูได้','error');
-              return;
-            }
-            await completeWmkLogin_(result);
-            return;
-          }
-
-          if (result?.success !== true || !['pin','enroll'].includes(result.mode)) {
-            resetStep();
-            Swal.fire('เข้าสู่ระบบไม่สำเร็จ',(result&&result.message)||'ชื่อผู้ใช้ไม่ถูกต้องหรือบัญชีถูกระงับ','error');
-            return;
-          }
-          loginMode=result.mode;
-          back.hidden=false;
-          back.style.display='';
-          second.classList.remove('hidden');
-          second.classList.remove('wmk-login-step-enter');
-          void second.offsetWidth;
-          second.classList.add('wmk-login-step-enter');
-          if(loginMode==='enroll') second.innerHTML='<label class="font-semibold text-sm">รหัสผ่านเดิมเพื่อยืนยันตัวตน</label><input id="wmk-old" type="password" class="input login-input mt-1" required autocomplete="current-password"><label class="font-semibold text-sm">ตั้ง PIN ใหม่ 4 หลัก</label><input id="wmk-pin" type="password" class="input login-input mt-1" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>';
-          else second.innerHTML='<label class="font-semibold text-sm">'+(loginMode==='pin'?'PIN 4 หลัก':'รหัสผ่าน')+'</label><input id="wmk-secret" type="password" class="input login-input mt-1" '+(loginMode==='pin'?'inputmode="numeric" pattern="[0-9]{4}" maxlength="4"':'')+' required>';
-          loginName.readOnly=true;loginForm.querySelector('button[type="submit"]').textContent=loginMode==='enroll'?'ตั้ง PIN และเข้าสู่ระบบ':'เข้าสู่ระบบ';
-          Swal.close();
-          second.querySelector('input')?.focus();
-        }catch(error){if (!state.token) resetStep(); showError(error);}
-        return;
-      }
-      loading('กำลังเข้าสู่ระบบ...');
-      try{
-        const result = loginMode === 'enroll'
-          ? await gasCall('wmkEnrollPin', loginName.value, document.getElementById('wmk-old').value, document.getElementById('wmk-pin').value, webClientInfo_())
-          : await gasCall('wmkLoginPin', loginName.value, document.getElementById('wmk-secret').value, webClientInfo_());
+        const result = await gasCall('wmkLoginStep', username, webClientInfo_());
         if (!loginForm.isConnected) return;
-        if(!result?.success || !result.user || !result.token){Swal.fire('เข้าสู่ระบบไม่สำเร็จ',result?.message||'ข้อมูลไม่ถูกต้อง','error');return;}
+
+        if (!result?.success || !result.token || !result.user) {
+          Swal.fire(
+            'เข้าสู่ระบบไม่สำเร็จ',
+            (result && result.message) || 'ชื่อผู้ใช้ไม่ถูกต้องหรือบัญชีถูกระงับ',
+            'error'
+          );
+          loginName.readOnly = false;
+          loginName.focus();
+          loginName.select();
+          return;
+        }
+
         await completeWmkLogin_(result);
-      }catch(error){showError(error);}
+      } catch (error) {
+        if (loginForm.isConnected) loginName.readOnly = false;
+        showError(error);
       } finally {
-        busy = submit.disabled = back.disabled = false;
-        submit.classList.remove('is-loading');
-        submit.removeAttribute('aria-busy');
-        if (loginMode === 'username') loginName.readOnly = false;
+        busy = false;
+        if (loginForm.isConnected) {
+          submit.disabled = false;
+          submit.classList.remove('is-loading');
+          submit.removeAttribute('aria-busy');
+          loginName.readOnly = false;
+        }
       }
     });
   }
