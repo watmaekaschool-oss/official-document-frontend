@@ -1,0 +1,55 @@
+.wmk-app-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #52525b;
+  background: #f7f7f5;
+  font-family: 'Sarabun', 'Noto Sans Thai', sans-serif;
+  font-size: 15px;
+}
+
+:where(button, input, select, textarea, a):focus-visible {
+  outline: 3px solid rgba(227, 24, 55, .32);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+.wmk-mobile-help-overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(24, 24, 27, .48);
+}
+
+.wmk-mobile-help-dialog {
+  position: relative;
+  width: min(100%, 620px);
+  max-height: min(90vh, 760px);
+  overflow: auto;
+  padding: 30px;
+  border: 1px solid var(--wmk-border, #e7e7e9);
+  border-top: 4px solid var(--wmk-red, #e31837);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(24, 24, 27, .2);
+}
+
+.wmk-mobile-help-dialog h2 { margin: 0 34px 20px 0; color: var(--wmk-text, #202124); font-size: 22px; }
+.wmk-mobile-help-dialog .mobile-help-step { margin: 12px 0; padding: 13px 15px; border: 1px solid var(--wmk-border, #e7e7e9); border-radius: 12px; }
+.wmk-mobile-help-dialog .mobile-help-step p { margin: 5px 0 0; color: var(--wmk-text-muted, #6b7280); line-height: 1.6; }
+.wmk-mobile-help-close { position: absolute; top: 12px; right: 14px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #f4f4f5; font-size: 24px; cursor: pointer; }
+.wmk-mobile-help-warning { padding: 12px; border-radius: 10px; background: #fff7db; }
+.wmk-mobile-help-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+@media(max-width: 520px) { .wmk-mobile-help-dialog { padding: 24px 18px; } }
