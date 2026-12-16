@@ -197,6 +197,7 @@
     }
     async function getPdf() {
       const docId=selectedIds[0];
+      await window.wmkEnsureLibraries(['pdfjs']);
       if(loadedPdf && loadedDocId===docId) return loadedPdf;
       const result=await gasCall('getTelegramManualDocumentPdf',state.token,docId);
       if(!result?.file?.base64) throw new Error('ไม่พบไฟล์ PDF');
