@@ -1,9 +1,64 @@
 'use strict';
   window.OFFICIAL_DOC_APP_STARTED = false;
   window.OFFICIAL_DOC_BOOT_ERROR = null;
-  if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  }
+  // Heavy document libraries are loaded only when the related feature is opened.
+  // This keeps the login/dashboard startup path free of PDF parsing and ZIP code.
+  const WMK_LAZY_LIBRARIES_ = Object.freeze({
+    pdfjs: {
+      src: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+      globalName: 'pdfjsLib',
+      afterLoad: function (lib) {
+        if (lib && lib.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc) {
+          lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+      },
+    },
+    pdfLib: { src: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', globalName: 'PDFLib' },
+    html2canvas: { src: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', globalName: 'html2canvas' },
+    interact: { src: 'https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js', globalName: 'interact' },
+    jszip: { src: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', globalName: 'JSZip' },
+  });
+  const wmkLazyLibraryPromises_ = new Map();
+
+  window.wmkEnsureLibraries = function (names) {
+    const requested = Array.isArray(names) ? names : [names];
+    return Promise.all(requested.map(function (name) {
+      const config = WMK_LAZY_LIBRARIES_[name];
+      if (!config) return Promise.reject(new Error('ไม่รู้จักไลบรารีที่ร้องขอ: ' + name));
+      if (window[config.globalName]) return Promise.resolve(window[config.globalName]);
+      if (wmkLazyLibraryPromises_.has(name)) return wmkLazyLibraryPromises_.get(name);
+
+      const promise = new Promise(function (resolve, reject) {
+        const script = document.createElement('script');
+        script.src = config.src;
+        script.async = true;
+        script.onload = function () {
+          const library = window[config.globalName];
+          if (!library) {
+            wmkLazyLibraryPromises_.delete(name);
+            script.remove();
+            reject(new Error('โหลดไลบรารีไม่สำเร็จ: ' + name));
+            return;
+          }
+          try {
+            if (typeof config.afterLoad === 'function') config.afterLoad(library);
+            resolve(library);
+          } catch (error) {
+            wmkLazyLibraryPromises_.delete(name);
+            reject(error);
+          }
+        };
+        script.onerror = function () {
+          wmkLazyLibraryPromises_.delete(name);
+          script.remove();
+          reject(new Error('ไม่สามารถดาวน์โหลดไลบรารี ' + name + ' ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'));
+        };
+        document.head.appendChild(script);
+      });
+      wmkLazyLibraryPromises_.set(name, promise);
+      return promise;
+    }));
+  };
 
   function debounce_(fn, waitMs = 160) {
     let timer = null;
@@ -35,7 +90,7 @@
   }
 
   const SCHOOL_LOGO_URL = 'https://i.postimg.cc/k4TFzHPQ/Screenshot-2026-06-16-150410.png';
-  const FRONTEND_BUILD_VERSION = 'v.4.0.8-complete-1';
+  const FRONTEND_BUILD_VERSION = 'v.4.0.8-username-only-perf-2';
 
   // v3.0.1: One fixed, accessible school-wide theme. Old local color choices are deliberately ignored.
   const DEFAULT_DISPLAY_SETTINGS = Object.freeze({
