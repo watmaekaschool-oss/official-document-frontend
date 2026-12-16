@@ -53,7 +53,7 @@ export function PdfWorkspace({ token, document, onClose, userRole, isAcknowledge
 
     documentApi.getFileFast(token, document.docId)
       .then((raw) => {
-        const result = raw as PdfFileResponse;
+        const result = raw;
         if (!result.success || !result.file?.base64) throw new Error(result.message || 'ไม่พบไฟล์ PDF ของเอกสารนี้');
         if (result.file.name) setFileName(result.file.name);
         loadingTask = getDocument({ data: decodeBase64(result.file.base64) });
