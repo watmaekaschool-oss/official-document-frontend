@@ -551,6 +551,7 @@
   }
 
   async function mergePdfFiles(files, options = {}) {
+    await window.wmkEnsureLibraries(['pdfLib']);
     const list = validatePdfFiles(files);
     const output = await PDFLib.PDFDocument.create();
     let pageCount = 0;
