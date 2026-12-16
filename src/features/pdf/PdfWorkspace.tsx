@@ -16,12 +16,6 @@ interface PdfWorkspaceProps {
   onAcknowledged: () => void | Promise<void>;
 }
 
-interface PdfFileResponse {
-  success: boolean;
-  file?: { base64?: string; name?: string; mimeType?: string; size?: number };
-  message?: string;
-}
-
 function decodeBase64(value: string): Uint8Array {
   const binary = window.atob(value);
   const bytes = new Uint8Array(binary.length);
