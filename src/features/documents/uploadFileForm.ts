@@ -45,7 +45,7 @@ export async function uploadNewDocumentFile(file: File, fields: UploadDocumentFi
   document.body.appendChild(form);
 
   try {
-    return await documentApi.uploadNewDocument(form) as UploadDocumentResult;
+    return await documentApi.uploadNewDocument(form);
   } finally {
     form.remove();
   }
