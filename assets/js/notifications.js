@@ -90,6 +90,7 @@
       });
     }
     async function getPdf(docId) {
+      await window.wmkEnsureLibraries(['pdfjs']);
       if(pdfCache.has(docId)) return pdfCache.get(docId);
       const result=await gasCall('getTelegramManualDocumentPdf',state.token,docId);
       if(!result?.file?.base64) throw new Error('ไม่พบ PDF ของเอกสาร');
@@ -479,6 +480,7 @@
       // 3.9.7: ไม่ใช้ <iframe src="blob:..."> อีกต่อไป
       // Chrome บางเครื่อง/นโยบายองค์กรอาจบล็อก PDF blob ใน iframe
       // ใช้ PDF.js render ภายในหน้าเว็บโดยตรงแทน
+      await window.wmkEnsureLibraries(['pdfjs']);
       const bytes = base64ToUint8Array(result.file.base64);
       if (!window.pdfjsLib?.getDocument) throw new Error('โหลด PDF.js ไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ');
       quickPdf = await pdfjsLib.getDocument({ data: bytes }).promise;
