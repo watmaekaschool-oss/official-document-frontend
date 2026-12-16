@@ -12,7 +12,6 @@
         <aside class="settings-sidebar wmk-v303-settings-sidebar"><div class="settings-sidebar-head"><div><h2>หมวดการตั้งค่า</h2><p>เลือกรายการเพื่อจัดการ</p></div></div><nav>
           <div class="wmk-settings-nav-group">บัญชีและความปลอดภัย</div>
           ${settingsNavButton('account','👤','บัญชีของฉัน','ข้อมูลบัญชีและสิทธิ์')}
-          ${normalizedRoleKey() !== 'ครู' ? settingsNavButton('password','🔐','เปลี่ยนรหัสผ่าน','ดูแลความปลอดภัย') : ''}
           ${settingsNavButton('signature','✍️','ลายเซ็นของฉัน','ตรวจสถานะลายเซ็น')}
           ${isAdmin ? `<div class="wmk-settings-nav-group">การจัดการสารบรรณ</div>
           ${settingsNavButton('users','👥','จัดการผู้ใช้งาน','เปิดชีต Users',true)}
@@ -30,7 +29,7 @@
     const content = overlay.querySelector('#settings-content');
     const renderSection = (sectionId) => {
       activeSection = sectionId;
-      content.innerHTML = `<div class="wmk-v303-settings-content-wrap"><div class="wmk-v303-settings-breadcrumb">การตั้งค่าระบบ <span>›</span> ${escapeHtml(({account:"บัญชีของฉัน",password:"ความปลอดภัย",signature:"ลายเซ็น",users:"จัดการผู้ใช้",import:"ค่าเริ่มต้น",receive:"เลขรับและปีทะเบียน",system:"ตรวจสอบระบบ",worklinks:"ลิงก์งาน",telegram:"Telegram",data:"จัดการข้อมูล"})[sectionId] || "การตั้งค่า")}</div><div class="wmk-v303-settings-card">${settingsSectionMarkup(sectionId, isAdmin)}</div></div>`;
+      content.innerHTML = `<div class="wmk-v303-settings-content-wrap"><div class="wmk-v303-settings-breadcrumb">การตั้งค่าระบบ <span>›</span> ${escapeHtml(({account:"บัญชีของฉัน",signature:"ลายเซ็น",users:"จัดการผู้ใช้",import:"ค่าเริ่มต้น",receive:"เลขรับและปีทะเบียน",system:"ตรวจสอบระบบ",worklinks:"ลิงก์งาน",telegram:"Telegram",data:"จัดการข้อมูล"})[sectionId] || "การตั้งค่า")}</div><div class="wmk-v303-settings-card">${settingsSectionMarkup(sectionId, isAdmin)}</div></div>`;
       overlay.querySelectorAll('[data-settings-section]').forEach((button) => button.classList.toggle('active', button.dataset.settingsSection === sectionId));
       bindSettingsSection(sectionId);
       if(sectionId === "worklinks") overlay.querySelector("#settings-worklinks-open")?.addEventListener("click",()=>{overlay.remove();openWorkLinksModal(true);});
@@ -39,26 +38,6 @@
     const close = () => overlay.remove();
 
     const bindSettingsSection = (sectionId) => {
-      const passwordForm = overlay.querySelector('#change-own-password-form');
-      if (passwordForm) passwordForm.onsubmit = async (event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        if (form.get('newPassword') !== form.get('confirmPassword')) {
-          Swal.fire('ตรวจสอบข้อมูล', 'รหัสผ่านใหม่และช่องยืนยันไม่ตรงกัน', 'warning');
-          return;
-        }
-        loading('กำลังเปลี่ยนรหัสผ่าน...');
-        try {
-          const result = await gasCall('changeOwnPassword', state.token, form.get('currentPassword'), form.get('newPassword'));
-          event.currentTarget.reset();
-          Swal.fire(
-            result.auditSaved === false ? 'เปลี่ยนรหัสผ่านแล้ว' : 'สำเร็จ',
-            result.message || 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว',
-            result.auditSaved === false ? 'warning' : 'success'
-          );
-        } catch (error) { showError(error); }
-      };
-
       const usersButton = overlay.querySelector('#open-users-sheet');
       if (usersButton) usersButton.onclick = () => openExternal(state.appSettings?.admin?.usersSheetUrl);
 
@@ -73,50 +52,7 @@
               <div class="admin-user-avatar">${escapeHtml((item.name || item.username || '?').slice(0, 1))}</div>
               <div class="admin-user-main"><b>${escapeHtml(item.name || '-')}</b><span>@${escapeHtml(item.username)} • ${escapeHtml(item.role || '-')}</span><small>${escapeHtml(item.department || 'ยังไม่ระบุฝ่าย')}${item.email ? ' • ' + escapeHtml(item.email) : ''}</small></div>
               <div class="admin-user-flags"><span class="mini-status ${item.active ? 'ok' : 'off'}">${item.active ? 'ใช้งาน' : 'ปิดบัญชี'}</span><span class="mini-status ${item.signatureConfigured ? 'ok' : 'neutral'}">${item.signatureConfigured ? 'มีลายเซ็น' : 'ไม่มีลายเซ็น'}</span></div>
-              <button class="btn btn-primary admin-reset-password" type="button" data-user-id="${escapeHtml(item.userId)}" ${item.active && item.role==='ครู' && isDocumentMaintenanceAdmin() ? '' : 'disabled'}>ตั้งรหัสใหม่</button>
             </div>`).join('') : '<div class="settings-empty-row">ไม่พบผู้ใช้ที่ตรงกับคำค้นหา</div>';
-          list.querySelectorAll('.admin-reset-password').forEach((button) => {
-            button.onclick = async () => {
-              const target = state.adminUsers.find((item) => item.userId === button.dataset.userId);
-              if (!target) return;
-              const temporary = generateTemporaryPassword();
-              const dialog = await Swal.fire({
-                title: `ตั้งรหัสผ่านใหม่ให้ ${escapeHtml(target.name)}`,
-                html: `<div class="admin-password-dialog"><p>ระบบไม่จำเป็นต้องทราบรหัสผ่านเดิม</p><label>รหัสผ่านใหม่<input id="admin-new-password" class="swal2-input" type="text" value="${temporary}" minlength="8"></label><label>ยืนยันรหัสผ่าน<input id="admin-confirm-password" class="swal2-input" type="text" value="${temporary}" minlength="8"></label><small>อย่างน้อย 8 ตัวอักษร กรุณาส่งรหัสให้เจ้าของบัญชีเป็นการส่วนตัว</small></div>`,
-                showCancelButton: true,
-                confirmButtonText: 'บันทึกรหัสใหม่',
-                cancelButtonText: 'ยกเลิก',
-                focusConfirm: false,
-                preConfirm: () => {
-                  const password = document.getElementById('admin-new-password').value;
-                  const confirm = document.getElementById('admin-confirm-password').value;
-                  if (password.length < 8) {
-                    Swal.showValidationMessage('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร');
-                    return false;
-                  }
-                  if (password !== confirm) {
-                    Swal.showValidationMessage('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
-                    return false;
-                  }
-                  return password;
-                },
-              });
-              if (!dialog.isConfirmed) return;
-              loading('กำลังตั้งรหัสผ่านใหม่...');
-              try {
-                const result = await gasCall('adminResetUserPassword', state.token, target.userId, dialog.value);
-                await Swal.fire({
-                  title: result.auditSaved === false ? 'เปลี่ยนรหัสผ่านแล้ว' : 'สำเร็จ',
-                  html: `<p>${escapeHtml(result.message || 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว')}</p><div class="temporary-password-box"><span>${escapeHtml(dialog.value)}</span><button id="copy-temp-password" class="btn btn-muted" type="button">คัดลอกรหัส</button></div><p class="text-sm text-slate-500">ให้เจ้าของบัญชีเข้าสู่ระบบด้วยรหัสนี้ แล้วเปลี่ยนรหัสผ่านของตนเองอีกครั้ง</p>`,
-                  icon: result.auditSaved === false ? 'warning' : 'success',
-                  didOpen: () => {
-                    const copy = document.getElementById('copy-temp-password');
-                    if (copy) copy.onclick = () => copyTextToClipboard(dialog.value, 'คัดลอกรหัสผ่านแล้ว');
-                  },
-                });
-              } catch (error) { showError(error); }
-            };
-          });
         };
         if (search) search.oninput = renderAdminUsers;
         gasCall('listUsersForAdmin', state.token)
@@ -664,6 +600,7 @@
           updateDownloadProgress(overlay, 100, 'ดาวน์โหลด PDF สำเร็จ');
           return;
         }
+        await window.wmkEnsureLibraries(['jszip']);
         const zip = new JSZip();
         // Bounded concurrency: reduce total wait without overwhelming Apps Script/Drive.
         // Progress represents actual completed file requests and JSZip compression,
