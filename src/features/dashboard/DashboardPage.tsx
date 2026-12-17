@@ -1,8 +1,9 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { authApi, type DashboardResult, type WmkDocument } from '../../services/gas/authApi';
-import { useAuthStore } from '../../stores/authStore';
-import { isDashboardRefreshLeader } from '../../services/background/tabRefresh';
+import { SESSION_STORAGE_KEY, useAuthStore } from '../../stores/authStore';
+import { didBecomeDashboardRefreshLeader, isDashboardRefreshLeader, releaseDashboardRefreshLease } from '../../services/background/tabRefresh';
+import { publishSessionSyncEvent } from '../../services/background/sessionSync';
 import { getAcknowledgedLabel, getActionLabel, getDashboardTabs, type DashboardTab } from './dashboardPermissions.mjs';
 import { selectDashboardDocuments, type AcknowledgementFilter } from './documentSelectors.mjs';
 import './dashboard.css';
@@ -24,7 +25,11 @@ function getDocumentsForTab(dashboard: DashboardResult | null, tab: DashboardTab
 }
 
 export function DashboardPage() {
-  const { token, user, dashboard, clear, setDashboard } = useAuthStore();
+  const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
+  const dashboard = useAuthStore((state) => state.dashboard);
+  const clear = useAuthStore((state) => state.clear);
+  const setDashboard = useAuthStore((state) => state.setDashboard);
   const role = user?.role || '';
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<DashboardTab>(() => getDashboardTabs(role)[0] || 'all');
@@ -49,6 +54,32 @@ export function DashboardPage() {
   const busy = dashboardQuery.isFetching;
 
   useEffect(() => {
+    if (!token) return;
+    // Initialize this tab's local leadership state before the failover timer starts.
+    isDashboardRefreshLeader(token);
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      if (didBecomeDashboardRefreshLeader(token)) {
+        void queryClient.invalidateQueries({ queryKey: ['dashboard', token] });
+      }
+    }, 15_000);
+
+    const releaseWhenInactive = () => {
+      if (document.hidden) releaseDashboardRefreshLease(token);
+    };
+    const releaseOnPageHide = () => releaseDashboardRefreshLease(token);
+
+    document.addEventListener('visibilitychange', releaseWhenInactive);
+    window.addEventListener('pagehide', releaseOnPageHide);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', releaseWhenInactive);
+      window.removeEventListener('pagehide', releaseOnPageHide);
+      releaseDashboardRefreshLease(token);
+    };
+  }, [token, queryClient]);
+
+  useEffect(() => {
     if (dashboardQuery.data && dashboardQuery.data !== dashboard) setDashboard(dashboardQuery.data);
   }, [dashboardQuery.data, dashboard, setDashboard]);
 
@@ -56,8 +87,9 @@ export function DashboardPage() {
     if (!dashboardQuery.error) return;
     const message = dashboardQuery.error instanceof Error ? dashboardQuery.error.message : String(dashboardQuery.error);
     if (/เซสชันหมดอายุ|เข้าสู่ระบบใหม่|ถูกปิดใช้งาน|ไม่พบผู้ใช้/i.test(message)) {
-      localStorage.removeItem('officialDocToken');
-      sessionStorage.removeItem('officialDocToken');
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      publishSessionSyncEvent('logout');
       queryClient.removeQueries({ queryKey: ['dashboard', token] });
       clear();
     }
@@ -92,9 +124,10 @@ export function DashboardPage() {
 
   async function logout() {
     const currentToken = token;
-    localStorage.removeItem('officialDocToken');
-    sessionStorage.removeItem('officialDocToken');
-    try { const channel = new BroadcastChannel('wmk-saraban-session-v1'); channel.postMessage({ type: 'logout' }); channel.close(); } catch { /* Browser may not support BroadcastChannel. */ }
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    publishSessionSyncEvent('logout');
+    releaseDashboardRefreshLease(currentToken);
     queryClient.removeQueries({ queryKey: ['dashboard', currentToken] });
     clear();
     void authApi.logout(currentToken).catch(() => undefined);
