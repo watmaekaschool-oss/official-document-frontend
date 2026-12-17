@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { authApi, type LoginOption } from '../../services/gas/authApi';
-import { useAuthStore } from '../../stores/authStore';
+import { SESSION_STORAGE_KEY, useAuthStore } from '../../stores/authStore';
+import { publishSessionSyncEvent } from '../../services/background/sessionSync';
 import { useQueryClient } from '@tanstack/react-query';
 
 const LOGIN_CACHE_KEY = 'wmkLoginOptionsCache';
@@ -88,8 +89,9 @@ export function LoginPage({ onMobileHelp }: LoginPageProps) {
       }
       issuedToken = result.token;
       const dashboard = await authApi.getDashboard(result.token);
-      localStorage.setItem('officialDocToken', result.token);
-      sessionStorage.setItem('officialDocToken', result.token);
+      localStorage.setItem(SESSION_STORAGE_KEY, result.token);
+      sessionStorage.setItem(SESSION_STORAGE_KEY, result.token);
+      publishSessionSyncEvent('login');
       queryClient.setQueryData(['dashboard', result.token], dashboard);
       setAuthenticated(result.token, result.user, dashboard);
     } catch (reason) {
