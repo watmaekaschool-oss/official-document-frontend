@@ -3,11 +3,13 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  // The React runtime is hosted beside the legacy public frontend on GitHub Pages.
-  // Relative chunk URLs keep lazy-loaded features rooted at this React asset directory.
+  // Vercel publishes dist/ as the site root. Keep the GAS-facing URL stable:
+  // /assets/react/assets/wmk-react.js and /assets/react/assets/wmk-react.css.
+  // The relative base keeps lazy-loaded chunks beside the React entry bundle.
   base: './',
+  publicDir: 'public',
   build: {
-    outDir: 'assets/react',
+    outDir: 'dist',
     emptyOutDir: true,
     manifest: true,
     sourcemap: true,
@@ -16,11 +18,13 @@ export default defineConfig({
     rollupOptions: {
       input: 'src/main.tsx',
       output: {
-        entryFileNames: 'assets/wmk-react.js',
-        chunkFileNames: 'assets/[name]-[hash].js',
+        entryFileNames: 'assets/react/assets/wmk-react.js',
+        chunkFileNames: 'assets/react/assets/[name]-[hash].js',
         assetFileNames: (assetInfo) => {
-          if (assetInfo.name?.endsWith('.css')) return 'assets/wmk-react.css';
-          return 'assets/[name]-[hash][extname]';
+          if (assetInfo.name?.endsWith('.css')) {
+            return 'assets/react/assets/wmk-react.css';
+          }
+          return 'assets/react/assets/[name]-[hash][extname]';
         },
       },
     },

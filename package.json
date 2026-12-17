@@ -11,7 +11,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify": "npm run test && npm run typecheck && npm run build"
+    "verify": "npm run test && npm run typecheck && npm run build && npm run build:check-output",
+    "build:check-output": "node -e \"const fs=require('node:fs'); for (const p of ['dist/assets/react/assets/wmk-react.js','dist/assets/react/assets/wmk-react.css','dist/assets/images/wmk-school-logo.png','dist/assets/images/wmk-students-wai.png']) { if (!fs.existsSync(p)) { console.error('Missing build output:', p); process.exitCode=1; } }\""
   },
   "dependencies": {
     "@tanstack/react-query": "5.66.5",

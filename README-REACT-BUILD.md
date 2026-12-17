@@ -37,3 +37,8 @@ The React source and Vite configuration are included under `github/`. The GitHub
 ## Current validation limitation
 
 This archive is a **source/build handoff package**, not a verified production release. The current development environment cannot resolve `registry.npmjs.org` (`EAI_AGAIN`), so the Vite production bundle and full browser/Apps Script runtime integration have not been verified here. GitHub Actions is included to perform the dependency installation and build in GitHub's runner. Do not deploy this package to production unless that workflow passes and staging tests are completed.
+
+
+## Vercel output layout
+
+The Vercel build output directory is `dist`. React files are emitted under `dist/assets/react/assets/` so the existing Apps Script URLs remain unchanged. Static school images are copied from `public/assets/images/` to `dist/assets/images/`. See `VERCEL-SETUP-TH.md` for the required Vercel settings.
