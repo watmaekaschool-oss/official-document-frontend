@@ -1,0 +1,15 @@
+.wmk-react-upload-backdrop { z-index: 9000; }
+.wmk-react-upload-panel { width: min(100%, 900px); max-height: 94vh; overflow: auto; }
+.wmk-react-upload-panel .wmk-v303-upload-form { display: grid; gap: 18px; padding: 18px 22px 22px; }
+.wmk-react-upload-panel .wmk-v303-upload-dropzone { cursor: pointer; }
+.wmk-react-upload-panel .wmk-v303-upload-dropzone.is-dragover { border-color: #e31837; background: #fff0f2; }
+.wmk-react-upload-panel .wmk-v305-picker { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.wmk-react-upload-panel .wmk-upload-remove { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #fff0f2; color: #be123c; font-size: 22px; cursor: pointer; }
+.wmk-react-upload-panel .wmk-upload-error { padding: 10px 12px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; color: #b91c1c; }
+.wmk-react-upload-panel .wmk-upload-failed-list { padding: 10px 12px; border-radius: 10px; background: #fff7ed; }
+.wmk-react-upload-panel .wmk-upload-failed-list p { display: grid; gap: 3px; margin: 6px 0; }
+.wmk-react-upload-panel .wmk-upload-failed-list small { color: #9a3412; }
+.wmk-react-upload-panel .wmk-upload-progress { color: #52525b; font-size: 13px; }
+.wmk-react-upload-panel .wmk-upload-progress .ack-all-progress { height: 7px; overflow: hidden; border-radius: 99px; background: #f4d7dc; }
+.wmk-react-upload-panel .wmk-upload-progress .ack-all-progress > div { height: 100%; background: #e31837; transition: width .18s ease; }
+@media(max-width:640px) { .wmk-react-upload-panel { max-height: 100dvh; height: 100dvh; border-radius: 0; } .wmk-react-upload-panel .wmk-v303-upload-form { padding: 14px; } }

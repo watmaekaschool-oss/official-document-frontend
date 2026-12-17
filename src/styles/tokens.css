@@ -1,0 +1,29 @@
+/* React token layer: values are copied exactly from the approved WMK Pearl Red theme. */
+:root {
+  --wmk-pearl: #ffffff;
+  --wmk-pearl-bg: #f7f7f5;
+  --wmk-red: #e31837;
+  --wmk-red-dark: #be123c;
+  --wmk-red-soft: #fff0f2;
+  --wmk-primary: #e31837;
+  --wmk-primary-hover: #be123c;
+  --wmk-primary-soft: #ffd9df;
+  --wmk-yellow: #e6b422;
+  --wmk-yellow-soft: #fff7db;
+  --wmk-bg: #f7f7f5;
+  --wmk-surface: #ffffff;
+  --wmk-blush: #fff0f2;
+  --wmk-text: #202124;
+  --wmk-text-muted: #6b7280;
+  --wmk-border: #e7e7e9;
+  --wmk-shadow-sm: 0 2px 8px rgba(24, 24, 27, .045);
+  --wmk-shadow-md: 0 12px 32px rgba(24, 24, 27, .07);
+  --wmk-shadow-lg: 0 24px 64px rgba(24, 24, 27, .16);
+  --wmk-radius-sm: 10px;
+  --wmk-radius-md: 16px;
+  --wmk-radius-lg: 22px;
+  --wmk-motion-fast: 140ms;
+  --wmk-motion-normal: 220ms;
+  --wmk-focus-ring: 0 0 0 3px rgba(227, 24, 55, .22);
+  --wmk-font-sans: 'Sarabun', 'Noto Sans Thai', system-ui, sans-serif;
+}
