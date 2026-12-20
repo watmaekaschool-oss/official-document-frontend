@@ -130,69 +130,98 @@
         <time id="time410"></time><div>
         <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.1.0</span>
         <h2 id="system410">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
-        <p id="intro410">เลือกชื่อและยืนยันตัวตนด้วยบัญชี Google ของโรงเรียน</p>
+        <p id="intro410">เลือกชื่อของคุณเพื่อเปิดหน้าทำงาน</p>
         <p id="notice410" hidden></p>
-        <button class="primary410" id="choose410">เข้าสู่ระบบ &nbsp; →</button>
-        <div id="accounts410" hidden><label>บัญชีผู้ใช้งาน<select id="account410"></select></label>
-        <button class="primary410" id="google410">ยืนยันด้วย Google ↗</button></div>
+        <button type="button" class="primary410" id="choose410">เข้าสู่ระบบ &nbsp; →</button>
+        <div id="accounts410" hidden>
+          <div class="profileTop410"><strong id="count410">เลือกชื่อของคุณ</strong>
+            <button type="button" id="back410">ย้อนกลับ</button></div>
+          <input type="search" autocomplete="off" id="find410" aria-label="ค้นหาชื่อหรือบทบาท" placeholder="ค้นหาชื่อหรือบทบาท">
+          <div id="people410" role="group" aria-label="รายชื่อบุคลากร"></div>
+          <p hidden id="none410">ไม่พบชื่อที่ค้นหา</p>
+        </div>
         <p id="feedback410" role="alert"></p></div>
         <footer><span id="status410">กำลังตรวจสอบการเชื่อมต่อ…</span><span id="help410"></span></footer>
       </section>
     </main>`;
-    const gate=$410('login-form'),choose=$410('choose410'),select=$410('account410'),submit=$410('google410'),error=$410('feedback410');
+    const gate=$410('login-form'), choose=$410('choose410'), error=$410('feedback410');
+    const box=$410('accounts410'), list=$410('people410'), find=$410('find410'), back=$410('back410');
     const time=()=>{if(gate.isConnected)$410('time410').textContent=new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'full',timeStyle:'medium'});};
     time();loginTimer410=setInterval(time,1000);
-    let popup,opts,busy=false,monitor;
-    const reset=()=>{clearInterval(monitor);popup?.close();popup=null;busy=false;gate.removeAttribute('aria-busy');submit.disabled=select.disabled=false;};
-    const expired=()=>{reset();choose.hidden=false;choose.textContent='เลือกรายชื่ออีกครั้ง';$410('accounts410').hidden=true;};
-    const message=async e=>{
-      if(!popup||e.source!==popup||e.origin!==new URL(boot410.base).origin||!gate.isConnected)return;
-      if(e.data?.type==='wmk-ready'){
-        popup.postMessage({type:'wmk-init',clientId:opts.clientId,nonce:opts.nonce},e.origin);return;
+    let busy=false, menu=null;
+    const waiting=value=>{
+      busy=value; choose.disabled=back.disabled=find.disabled=value;
+      list.querySelectorAll('button').forEach(el=>el.disabled=value);
+    };
+    function startOver(message){
+      menu=null;list.replaceChildren();find.value='';box.hidden=true;
+      waiting(false);choose.hidden=false;error.textContent=message;
+      choose.textContent=message?'โหลดรายชื่อใหม่':'เข้าสู่ระบบ →';
+      gate.removeAttribute('aria-busy');choose.focus();
+    }
+    loginCleanup410=()=>{menu=null;};
+    back.onclick=()=>{if(!busy)startOver('');};
+    const filter=()=>{
+      const pattern=find.value.trim().toLowerCase();let matches=0;
+      for(const b of list.children){
+        b.hidden=!b.textContent.toLowerCase().includes(pattern);
+        if(!b.hidden)matches++;
       }
-      if(e.data?.type!=='wmk-google'||opts.nonce!==e.data.nonce||!e.data.credential)return;
-      clearInterval(monitor);popup.close();popup=null;
-      error.textContent='กำลังยืนยันบัญชี…';
+      $410('count410').textContent='เลือกชื่อของคุณ ('+matches+')';
+      $410('none410').hidden=matches>0;
+    };
+    find.oninput=filter;
+    find.onkeydown=e=>{if(e.key==='ArrowDown')list.querySelector('button:not([hidden])')?.focus();};
+    async function openProfile(slot) {
+      if(busy||!menu||!gate.isConnected)return;
+      waiting(true);error.textContent='';loading('กำลังเปิดหน้าทำงาน');
+      let issued='';
       try{
-        const res=await gasCall('wmkLoginStep',select.value,e.data.credential,opts.nonce,webClientInfo_());
-        if(!gate.isConnected||!res?.success||!res.token)throw Error('ไม่สามารถเข้าสู่ระบบได้');
-        state.token=res.token;state.user=res.user;storeToken410(state.token);
+        const res=await gasCall('chooseWmkProfile410',menu.listId,slot,webClientInfo_());
+        if(!res?.success||!res.token||!res.user)throw Error('เปิดบัญชีไม่ได้ กรุณาลองอีกครั้ง');
+        issued=res.token;
+        if(!gate.isConnected){gasCall('logout',issued).catch(()=>{});return;}
+        state.token=issued;state.user=res.user;
         state.tab=normalizedRoleKey()==='ครู'?'inbox':isSystemDocumentAdmin()?'all':'action';
-        loading('กำลังเปิดทะเบียนหนังสือ');
-        await loadDashboard(); Swal.close();
+        await loadDashboard();
+        if(state.token===issued){storeToken410(issued);Swal.close();}
       }catch(err){
-        if(!gate.isConnected)return;
-        if(state.token){Swal.close();clearSession();showError(err);return;}
-        expired();error.textContent=err.message;
-      }
-    };
-    addEventListener('message',message);
-    loginCleanup410=()=>{removeEventListener('message',message);reset();};
-    choose.onclick=async()=>{
-      if(choose.disabled||busy)return;
-      gate.setAttribute('aria-busy','true');choose.disabled=true;choose.textContent='กำลังโหลดรายชื่อ…';error.textContent='';
-      try{
-        opts=await gasCall('getWmkLoginOptions');
-        if(!gate.isConnected)return;
-        if(!opts.users.length)throw Error('ไม่พบบัญชีที่เปิดใช้งาน กรุณาติดต่อผู้ดูแล');
-        select.replaceChildren(new Option('เลือกรายชื่อของคุณ',''),...opts.users.map(u=>new Option(u.name+' • '+u.role,u.username)));
-        choose.hidden=true;$410('accounts410').hidden=false;select.focus();submit.disabled=true;
-        select.onchange=()=>{submit.disabled=!select.value;};
-        workspaceModules410().catch(()=>{});
-        if(boot410.configureIdentity&&!$410('identity410')){
-          const a=document.createElement('a');a.download='identity.json';a.target='_self';a.id='identity410';
-          a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({origin:location.origin,clientId:opts.clientId,webAppUrl:boot410.webAppUrl}));
-          a.textContent='ดาวน์โหลด identity.json สำหรับผู้ดูแล';gate.append(a);
+        Swal.close();
+        if(issued){
+          gasCall('logout',issued).catch(()=>{});
+          if(state.token===issued)clearSession(false);
         }
-      }catch(err){error.textContent=err.message;}
-      finally{choose.disabled=false;choose.textContent='เข้าสู่ระบบ →'; if(gate.isConnected&&choose.hidden===false)gate.removeAttribute('aria-busy');}
-    };
-    submit.onclick=()=>{
-      if(busy||!select.value)return;
-      busy=select.disabled=submit.disabled=true;error.textContent='ยืนยันตัวตนในหน้าต่าง Google';
-      popup=window.open(boot410.base+'/signin.html','_blank','popup,width=490,height=610');
-      if(!popup){error.textContent='โปรดอนุญาตหน้าต่างป๊อปอัปแล้วลองอีกครั้ง';reset();return;}
-      monitor=setInterval(()=>{if(popup?.closed){expired();error.textContent='ปิดหน้าต่างยืนยันแล้ว';}},500);
+        const feedback=$410('feedback410');
+        if(gate.isConnected)startOver(err.message||'กรุณาโหลดรายชื่ออีกครั้ง');
+        else if(feedback)feedback.textContent=err.message||'กรุณาลองใหม่';
+      }
+    }
+    choose.onclick=async()=>{
+      if(busy)return;
+      gate.setAttribute('aria-busy','true');waiting(true);
+      choose.textContent='กำลังโหลดรายชื่อ…';error.textContent='';
+      try{
+        menu=await gasCall('getWmkProfileMenu410');
+        if(!gate.isConnected)return;
+        if(!menu?.profiles?.length||!menu.listId)throw Error('ไม่พบรายชื่อที่เปิดใช้งาน กรุณาติดต่อผู้ดูแล');
+        const frag=document.createDocumentFragment();
+        for(const profile of menu.profiles){
+          const b=document.createElement('button');
+          b.type='button';b.className='person410';
+          const name=document.createElement('strong'), role=document.createElement('small'), arrow=document.createElement('span');
+          name.textContent=profile.name;
+          role.textContent=[profile.role,profile.hint].filter(Boolean).join(' · ');
+          arrow.textContent='›';arrow.setAttribute('aria-hidden','true');
+          b.append(name,role,arrow);b.onclick=()=>openProfile(profile.slot);frag.append(b);
+        }
+        list.replaceChildren(frag);
+        waiting(false);choose.hidden=true;box.hidden=false;find.hidden=menu.profiles.length<6;
+        filter();list.scrollTop=0;
+        if(matchMedia('(max-width:760px)').matches)box.scrollIntoView({block:'nearest'});
+        workspaceModules410().catch(()=>{});
+      }catch(err){
+        if(gate.isConnected)startOver(err.message||'โหลดรายชื่อไม่ได้');
+      }
     };
     metric410('login.shell',0);
     gasCall('getLoginPresentation').then(cfg=>{
@@ -202,7 +231,7 @@
       show('school410',cfg.SCHOOL_NAME);show('system410',cfg.SYSTEM_NAME);show('welcome410',cfg.WELCOME_TEXT);
       ['news410','notice410'].forEach(id=>show(id,cfg.SHOW_ANNOUNCEMENT?cfg.ANNOUNCEMENT:''));
       show('help410',cfg.SUPPORT_CONTACT);
-      show('status410',cfg.SHOW_SYSTEM_STATUS?(cfg.ready?'● เชื่อมต่อระบบแล้ว':'ยังไม่ได้กำหนด Google Client ID'):'');
+      show('status410',cfg.SHOW_SYSTEM_STATUS?(cfg.ready?'● เชื่อมต่อระบบแล้ว':'ยังไม่พร้อมให้บริการ'):'');
       $410('time410').hidden=!cfg.SHOW_CLOCK;
       const media=async(key,id)=>{
         if(!cfg.media.includes(key))return;
@@ -256,7 +285,7 @@
     if(sessionChannel_)hash410(state.token).then(id=>sessionChannel_.postMessage({type:'logout',id})).catch(()=>{});
   }
   async function requestSharedSession_(){
-    if(!sessionChannel_||!window.crypto?.subtle||boot410.configureIdentity)return '';
+    if(!sessionChannel_||!window.crypto?.subtle)return '';
     try{
       const verifier=hex410(crypto.getRandomValues(new Uint8Array(32))), id=await hash410(verifier);
       const ticket=await new Promise(resolve=>{

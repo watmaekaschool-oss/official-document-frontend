@@ -31,19 +31,9 @@ main{position:relative;width:min(100%,900px);min-height:430px;display:grid;grid-
   <section class="content">
     <span class="eyebrow">SECURE WORKSPACE</span>
     <h2>เข้าสู่ระบบสารบรรณ</h2>
-    <p>เปิดใช้งานระบบผ่าน Google Apps Script Web App ด้วยบัญชีผู้ใช้ที่โรงเรียนกำหนด</p>
-    <a class="button" id="open410" hidden style="display:none" data-legacy-target="https://script.google.com/macros/s/AKfycbwuvFnnax-kwjEv55Xkww5FYOW4OpDTvCOPP8GouaLtTghEk0cX7WX506L-jnExOhNf/exec" rel="noopener"><span>เปิดระบบสารบรรณ</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-    <div class="version">Google Identity Services · WMK Saraban v4.1.0 · Watmaeka School</div>
+    <p>เปิดระบบ กดเข้าสู่ระบบ แล้วเลือกชื่อของคุณ</p>
+    <a class="button" id="open410" href="https://script.google.com/macros/s/AKfycbwuvFnnax-kwjEv55Xkww5FYOW4OpDTvCOPP8GouaLtTghEk0cX7WX506L-jnExOhNf/exec" rel="noopener"><span>เปิดระบบสารบรรณ</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <div class="version">WMK Saraban v4.1.0 · Watmaeka School</div>
   </section>
 </main>
-<script>
-(async()=>{
- const a=document.getElementById('open410');
- try{
-   const config=await (await fetch('./identity.json',{cache:'no-store'})).json();
-   if(!/^https:\/\/script\.google\.com\/macros\/(?:a\/[a-zA-Z0-9.-]+\/)?s\/[A-Za-z0-9_-]+\/exec$/.test(config.webAppUrl))throw Error();
-   a.href=config.webAppUrl;a.hidden=false;a.style.display='';
- }catch(_){document.querySelector('.version').textContent='กรุณาเปิดลิงก์ Web App จากโรงเรียน หรือตรวจสอบ identity.json';}
-})();
-</script></body>
-</html>
+</body></html>

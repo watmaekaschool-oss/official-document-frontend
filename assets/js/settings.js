@@ -34,7 +34,7 @@
         <div class="user410"><strong>${escapeHtml((user.name||'?').slice(0,1))}</strong><div>
         <h2>${escapeHtml(user.name)}</h2><p>${escapeHtml(user.role)} · ${escapeHtml(user.department||'ยังไม่ระบุฝ่าย')}</p></div></div>
         <div class="settings-info-grid">
-        <div><span>บัญชี Google ที่ยืนยันแล้ว</span><b>${escapeHtml(user.email||'ไม่ได้ระบุ')}</b></div>
+        <div><span>อีเมลในทะเบียน</span><b>${escapeHtml(user.email||'ไม่ได้ระบุ')}</b></div>
         <div><span>ชื่อบัญชีในทะเบียน</span><b>@${escapeHtml(user.username)}</b></div>
         <div><span>งานรอดำเนินการ</span><b>${state.actionDocs.length} ฉบับ</b></div>
         <div><span>รอรับทราบ</span><b>${state.inboxDocs.length} ฉบับ</b></div></div>
