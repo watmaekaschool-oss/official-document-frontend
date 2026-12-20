@@ -1,0 +1,1060 @@
+/* =========================================================
+   Wat Maeka Sarabun 3.9.4
+   รับทราบทั้งหมด + Quick PDF Viewer
+   ========================================================= */
+
+.btn-ack-all {
+  background: linear-gradient(135deg,#15803d,#16a34a);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(21,128,61,.18);
+}
+.btn-ack-all:hover { filter: brightness(.98); }
+
+.quick-view-btn {
+  position: relative;
+  overflow: hidden;
+}
+.quick-view-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,.42),transparent);
+  transition: transform .35s ease;
+}
+.quick-view-btn:hover::after { transform: translateX(120%); }
+
+.quick-pdf-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: #111827;
+  display: flex;
+  flex-direction: column;
+}
+.quick-pdf-toolbar {
+  flex: 0 0 auto;
+  min-height: 64px;
+  padding: .7rem 1rem;
+  background: linear-gradient(135deg,var(--brand-red-dark),var(--brand-red));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  flex-wrap: wrap;
+}
+.quick-pdf-title {
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+  min-width: 0;
+}
+.quick-pdf-title b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(70vw,900px);
+}
+.quick-pdf-title small { opacity: .82; }
+.quick-pdf-actions {
+  display: flex;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+.quick-pdf-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #e5e7eb;
+}
+
+.ack-all-preview {
+  margin-top: .75rem;
+  max-height: 240px;
+  overflow: auto;
+  background: #fff8e6;
+  border: 1px solid rgba(245,158,11,.35);
+  border-radius: .75rem;
+  padding: .75rem;
+}
+.ack-all-progress {
+  width: 100%;
+  height: 12px;
+  margin-top: 1rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e5e7eb;
+}
+#ack-all-progress-bar {
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg,#15803d,#22c55e);
+  transition: width .2s ease;
+}
+.ack-all-failed-list {
+  margin: .5rem 0;
+  padding-left: 1.2rem;
+  max-height: 230px;
+  overflow: auto;
+}
+
+/* กล่อง “ทราบ” โปร่งใส: คงการแก้ไขจาก 3.9.1 */
+.acknowledgement-box-stamp,
+.acknowledgement-box-stamp .stamp-content,
+.acknowledgement-box-stamp .acknowledgement-box-card,
+.acknowledgement-box-stamp .acknowledgement-slot-grid,
+.acknowledgement-box-stamp .ack-sign-slot,
+.acknowledgement-box-stamp .ack-signature-target {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+.acknowledgement-box-stamp.selected,
+.acknowledgement-box-stamp.draggable-stamp.selected {
+  background: transparent !important;
+}
+.acknowledgement-box-stamp .acknowledgement-box-card {
+  border: 1.35px solid rgba(17,24,39,.62) !important;
+  color: rgba(17,24,39,.82) !important;
+  box-shadow: none !important;
+}
+.acknowledgement-box-stamp { cursor: move !important; touch-action: none !important; user-select: none !important; }
+.acknowledgement-box-stamp.selected .stamp-resize-handle {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: 24px !important;
+  height: 24px !important;
+  right: -12px !important;
+  bottom: -12px !important;
+  cursor: nwse-resize !important;
+  z-index: 50 !important;
+}
+
+@media (max-width: 720px) {
+  .quick-pdf-toolbar { align-items: stretch; }
+  .quick-pdf-actions .btn { flex: 1 1 auto; }
+  .quick-pdf-title b { max-width: 92vw; }
+}
+
+
+/* =========================================================
+   Wat Maeka Sarabun 3.9.5
+   แผง “ส่งให้ทุกคน” ย้ายมาไว้เหนือเอกสาร
+   ========================================================= */
+
+.dispatch-panel-top {
+  order: -1;
+  width: min(1100px, calc(100% - 1rem));
+  margin: .75rem auto 1.25rem;
+  position: relative;
+  z-index: 35;
+  box-shadow: 0 12px 32px rgba(0,0,0,.20);
+}
+
+.dispatch-top-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  padding-bottom: .75rem;
+  margin-bottom: .35rem;
+  border-bottom: 1px solid #f2d59b;
+}
+
+.dispatch-top-note {
+  margin-top: .25rem;
+  font-size: .82rem;
+  line-height: 1.5;
+  color: #6b4f2c;
+}
+
+.dispatch-choice-grid-top {
+  grid-template-columns: repeat(4, minmax(0,1fr));
+}
+
+.dispatch-choice-grid-top label {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+}
+
+.dispatch-all-choice {
+  border: 2px solid #16a34a !important;
+  background: #f0fdf4 !important;
+  color: #14532d !important;
+  font-weight: 800 !important;
+}
+
+.dispatch-all-choice:has(input:checked) {
+  background: #dcfce7 !important;
+  box-shadow: 0 0 0 3px rgba(34,197,94,.18);
+}
+
+#dispatch-submit {
+  min-width: 220px;
+}
+
+/* ไม่ให้แผงด้านบนบีบ PDF */
+.pdf-scroll-area > .dispatch-panel-top + .pdf-stage-wrap {
+  margin-top: 0;
+}
+
+html[data-theme-preset="dark"] .dispatch-top-note {
+  color: #d1d5db;
+}
+html[data-theme-preset="dark"] .dispatch-all-choice {
+  background: #153322 !important;
+  color: #dcfce7 !important;
+  border-color: #22c55e !important;
+}
+
+@media (max-width: 900px) {
+  .dispatch-choice-grid-top {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .dispatch-panel-top {
+    width: calc(100% - .5rem);
+    margin: .35rem auto .8rem;
+    padding: .9rem;
+  }
+  .dispatch-choice-grid-top {
+    grid-template-columns: 1fr;
+  }
+  .dispatch-top-head {
+    align-items: stretch;
+  }
+  #dispatch-jump-document,
+  #dispatch-submit {
+    width: 100%;
+  }
+}
+
+
+/* =========================================================
+   Wat Maeka Sarabun 3.9.5 — เพิ่มหนังสือหลายฉบับพร้อมกัน
+   ========================================================= */
+
+.upload-multi-panel {
+  width: min(880px, 100%);
+}
+
+.multi-upload-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: .75rem;
+}
+
+.multi-upload-mode-card {
+  border: 1px solid #e7c985;
+  border-radius: .85rem;
+  padding: .8rem;
+  display: flex;
+  gap: .65rem;
+  align-items: flex-start;
+  cursor: pointer;
+  background: #fffdf7;
+  transition: .15s ease;
+}
+
+.multi-upload-mode-card.active {
+  border: 2px solid var(--brand-red);
+  background: #fff7ed;
+  box-shadow: 0 0 0 3px rgba(185,28,28,.08);
+}
+
+.multi-upload-mode-card input {
+  margin-top: .25rem;
+}
+
+.multi-upload-mode-card span {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+}
+
+.multi-upload-mode-card small {
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.multi-document-fields {
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  max-height: 390px;
+  overflow: auto;
+  padding-right: .25rem;
+}
+
+.multi-document-empty {
+  padding: 1rem;
+  border: 1px dashed #d6b56e;
+  border-radius: .75rem;
+  text-align: center;
+  color: #64748b;
+  background: #fffdf7;
+}
+
+.multi-document-row {
+  border: 1px solid #ead7a8;
+  border-radius: .85rem;
+  padding: .75rem;
+  background: #fff;
+}
+
+.multi-document-row-head {
+  display: flex;
+  gap: .65rem;
+  align-items: center;
+  margin-bottom: .65rem;
+}
+
+.multi-document-row-head > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.multi-document-row-head b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.multi-document-row-head small {
+  color: #64748b;
+}
+
+.multi-document-number {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand-red);
+  color: #fff;
+  font-weight: 800;
+}
+
+.multi-document-row-fields {
+  display: grid;
+  grid-template-columns: minmax(180px,.8fr) minmax(260px,1.5fr);
+  gap: .65rem;
+}
+
+.multi-document-row-fields label {
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.multi-document-row-fields .input {
+  margin-top: .25rem;
+  font-weight: 400;
+}
+
+.batch-upload-confirm-list,
+.batch-upload-failed-list {
+  margin-top: .65rem;
+  max-height: 250px;
+  overflow: auto;
+  padding: .7rem;
+  border-radius: .7rem;
+  background: #fff8e6;
+  border: 1px solid rgba(245,158,11,.3);
+  line-height: 1.65;
+}
+
+@media (max-width: 720px) {
+  .multi-upload-mode,
+  .multi-document-row-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .multi-document-fields {
+    max-height: 330px;
+  }
+}
+
+
+/* 3.9.5 — Upload แบบเดิม + ปุ่มเพิ่มหนังสือสีฟ้า */
+.upload-footer-actions{display:flex;justify-content:flex-end;align-items:center;gap:.55rem;flex-wrap:wrap;padding-top:.25rem}
+.btn-add-book{background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;border:1px solid #1d4ed8;box-shadow:0 6px 16px rgba(37,99,235,.18)}
+.btn-add-book:hover{filter:brightness(.98)}
+.queued-books-wrap{border:1px solid #bfdbfe;background:#eff6ff;border-radius:.8rem;padding:.75rem}
+.queued-books-title{font-weight:800;color:#1e40af;margin-bottom:.5rem}
+#queued-books-list{display:flex;flex-direction:column;gap:.45rem;max-height:210px;overflow:auto}
+.queued-book-item{display:flex;align-items:center;gap:.55rem;background:#fff;border:1px solid #dbeafe;border-radius:.65rem;padding:.5rem .6rem}
+.queued-book-number{width:26px;height:26px;flex:0 0 26px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#2563eb;color:#fff;font-weight:800;font-size:.78rem}
+.queued-book-info{min-width:0;flex:1;display:flex;flex-direction:column}
+.queued-book-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.queued-book-info small{color:#64748b}
+.queued-book-remove{border:0;background:transparent;color:#b91c1c;font-size:1.25rem;cursor:pointer}
+@media(max-width:560px){.upload-footer-actions{display:grid;grid-template-columns:1fr 1fr}.upload-footer-actions #upload-submit-btn{grid-column:1/-1}}
+
+
+/* =========================================================
+   Wat Maeka Sarabun 3.9.6
+   Single-window multi-file upload + faster PDF rendering
+   ========================================================= */
+
+.upload-single-window-panel {
+  width: min(820px, 100%);
+}
+
+.multi-file-click-list {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  max-height: 330px;
+  overflow: auto;
+  padding: .55rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: .85rem;
+  background: #f8fafc;
+}
+
+.multi-file-empty {
+  padding: 1.1rem;
+  text-align: center;
+  color: #64748b;
+}
+
+.selected-file-card {
+  border: 1px solid #d7e0eb;
+  border-radius: .75rem;
+  background: #fff;
+  overflow: hidden;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.selected-file-card.expanded {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59,130,246,.10);
+}
+
+.selected-file-summary {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: .65rem .75rem;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.selected-file-summary:hover {
+  background: #eff6ff;
+}
+
+.selected-file-number {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #2563eb;
+  color: #fff;
+  font-weight: 800;
+}
+
+.selected-file-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+}
+
+.selected-file-main b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.selected-file-main small {
+  color: #64748b;
+}
+
+.selected-file-chevron {
+  color: #2563eb;
+  font-size: .85rem;
+  font-weight: 800;
+}
+
+.selected-file-editor {
+  padding: .75rem;
+  border-top: 1px solid #dbeafe;
+  background: #f8fbff;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: .65rem;
+}
+
+.selected-file-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  color: #334155;
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.upload-two-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .6rem;
+}
+
+.upload-add-book-blue {
+  min-width: 170px;
+  background: linear-gradient(135deg,#2563eb,#3b82f6) !important;
+  color: #fff !important;
+  border: 1px solid #1d4ed8 !important;
+}
+
+/* PDF lazy render: canvas พร้อมใช้งานโดยไม่ render ทุกหน้าก่อน */
+.pdf-page-shell {
+  position: relative;
+}
+
+.pdf-page-loading {
+  position: absolute;
+  inset: 46px 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: #64748b;
+  background: rgba(248,250,252,.76);
+  font-size: .9rem;
+}
+
+.pdf-page-rendered .pdf-page-loading {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .selected-file-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .upload-two-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .upload-two-actions .btn {
+    width: 100%;
+  }
+}
+
+
+/* =========================================================
+   Wat Maeka Sarabun 3.9.7
+   Fix Chrome blocked PDF — Quick Viewer ใช้ PDF.js โดยตรง
+   ========================================================= */
+
+.quick-pdf-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: #3f4650;
+  padding: 18px;
+}
+
+.quick-pdf-pages {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.quick-pdf-page {
+  position: relative;
+  width: min(100%, 900px);
+  min-height: 880px;
+  background: #fff;
+  box-shadow: 0 12px 36px rgba(0,0,0,.34);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.quick-pdf-page-label {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15,23,42,.72);
+  color: #fff;
+  font-size: .72rem;
+  pointer-events: none;
+}
+
+.quick-pdf-canvas {
+  display: block;
+  max-width: 100%;
+  background: #fff;
+}
+
+.quick-pdf-page-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #64748b;
+  background: #f8fafc;
+  font-size: .9rem;
+  pointer-events: none;
+}
+
+.quick-pdf-page.rendered .quick-pdf-page-loading {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .quick-pdf-scroll {
+    padding: 8px;
+  }
+
+  .quick-pdf-pages {
+    gap: 10px;
+  }
+
+  .quick-pdf-page {
+    min-height: 620px;
+  }
+}
+
+
+/* =========================================================
+   Wat Maeka Sarabun 3.9.8
+   ผู้ดูแลระบบสารบรรณ = Document Maintenance Editor
+   ========================================================= */
+
+.btn-admin-edit {
+  background: linear-gradient(135deg,#0f766e,#0891b2);
+  color:#fff;
+  border:1px solid #0e7490;
+  box-shadow:0 7px 18px rgba(8,145,178,.18);
+}
+
+.btn-admin-edit:hover {
+  filter:brightness(.98);
+}
+
+.admin-document-editor-panel {
+  width:min(760px,100%);
+}
+
+.admin-editor-kicker {
+  display:inline-flex;
+  align-items:center;
+  padding:.25rem .6rem;
+  border-radius:999px;
+  background:#ecfeff;
+  color:#0e7490;
+  font-size:.72rem;
+  font-weight:800;
+  margin-bottom:.35rem;
+}
+
+.admin-editor-grid {
+  display:grid;
+  grid-template-columns:1.4fr 1fr;
+  gap:.7rem;
+}
+
+.admin-editor-grid label,
+.admin-editor-pdf-revision label {
+  display:flex;
+  flex-direction:column;
+  gap:.35rem;
+  font-size:.82rem;
+  font-weight:800;
+  color:#334155;
+}
+
+.admin-editor-status {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:.65rem;
+}
+
+.admin-editor-status > div {
+  border:1px solid #dbeafe;
+  background:#f8fbff;
+  border-radius:.7rem;
+  padding:.7rem;
+  display:flex;
+  flex-direction:column;
+  gap:.2rem;
+}
+
+.admin-editor-status span {
+  color:#64748b;
+  font-size:.72rem;
+}
+
+.admin-editor-tools {
+  display:flex;
+  gap:.55rem;
+  align-items:center;
+  flex-wrap:wrap;
+  padding:.75rem;
+  border:1px dashed #a5f3fc;
+  background:#f0fdff;
+  border-radius:.8rem;
+}
+
+.admin-editor-note {
+  font-size:.78rem;
+  color:#64748b;
+  line-height:1.55;
+}
+
+.admin-editor-footer {
+  display:flex;
+  justify-content:flex-end;
+  gap:.55rem;
+}
+
+@media (max-width:640px) {
+  .admin-editor-grid,
+  .admin-editor-status {
+    grid-template-columns:1fr;
+  }
+
+  .admin-editor-footer {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+  }
+}
+
+
+/* =========================================================
+   Wat Maeka Sarabun 4.0.0
+   Fast startup / Fast PDF / Compact acknowledgement box
+   ========================================================= */
+
+/* กล่องทราบขนาดกะทัดรัด ~ 1/10 A4 */
+
+
+.acknowledgement-box-compact .acknowledgement-box-card {
+  border-width: 1px !important;
+  padding: 2px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.acknowledgement-box-compact .acknowledgement-box-title {
+  font-size: 10px !important;
+  line-height: 1.1 !important;
+  padding: 1px 2px 2px !important;
+  background: transparent !important;
+  border-bottom-width: 1px !important;
+}
+
+.acknowledgement-box-compact .ack-sign-slot {
+  grid-template-columns: 15px minmax(0,1fr) !important;
+  min-height: 22px !important;
+  height: 22px !important;
+  border-bottom-width: 1px !important;
+}
+
+.acknowledgement-box-compact .ack-slot-number {
+  font-size: 8px !important;
+  line-height: 1 !important;
+  padding-left: 2px !important;
+  padding-top: 3px !important;
+}
+
+.acknowledgement-box-compact .ack-signature-target {
+  height: 20px !important;
+  min-width: 32px !important;
+  background: transparent !important;
+}
+
+.acknowledgement-box-compact .stamp-scale-label {
+  font-size: 9px !important;
+}
+
+.acknowledgement-box-compact .stamp-mode-label {
+  font-size: 8px !important;
+}
+
+/* จุด resize ยังจับง่าย แม้ตัวกล่องเล็ก */
+.acknowledgement-box-compact.selected .stamp-resize-handle {
+  width: 22px !important;
+  height: 22px !important;
+  right: -11px !important;
+  bottom: -11px !important;
+}
+
+/* PDF: ลด transition ที่ไม่จำเป็นใน viewer */
+.quick-pdf-canvas,
+.pdf-page-canvas {
+  image-rendering: auto;
+}
+
+@media (max-width: 720px) {
+  
+}
+
+/* Wat Mae Ka approved navigation and welcome banner */
+.wmk-welcome{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 24px;margin-bottom:18px;border-radius:18px;background:linear-gradient(110deg,#fff1f3,#fffaf0);color:#8d1e30;box-shadow:0 5px 20px #3c10200c}
+.wmk-welcome strong{display:block;font-size:1.35rem;margin:5px 0}.wmk-welcome-small{font-size:.82rem}.wmk-calendar{background:white;border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:5px;color:#8d1e30;text-decoration:none;text-align:right}.wmk-calendar time{font-size:.85rem}
+.dashboard-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.dashboard-tabs .tab-button{white-space:nowrap}.dashboard-tabs-row{display:block}
+@media(max-width:640px){.wmk-welcome{padding:14px;align-items:flex-start}.wmk-welcome strong{font-size:1.05rem}.wmk-calendar{padding:8px;font-size:.8rem}.wmk-calendar time{font-size:.72rem}}
+
+.wmk-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.wmk-tabs .tab-button{white-space:nowrap;flex-shrink:0}.wmk-tg-checklist{max-height:280px;overflow:auto;border:1px solid #e2e8f0;border-radius:12px;padding:8px;background:#fff}.wmk-tg-doc{display:flex;align-items:flex-start;gap:10px;padding:10px 8px;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:.92rem}.wmk-tg-doc:hover{background:#fff7f8}.wmk-tg-doc input{margin-top:4px;accent-color:#a32843}.wmk-tg-doc span{flex:1;min-width:0}
+
+/* WMK V7 • School colors: vibrant red + sunny yellow */
+:root{--brand-red:#E31837;--brand-red-dark:#BE123C;--brand-gold:#E31837;--brand-gold-soft:#FFF0F2;--brand-cream:#F7F7F5;--brand-brown:#202124;--wmk-ink:#202124;--wmk-line:#E7E7E9;color:var(--wmk-ink);background:#F7F7F5}
+body{color:var(--wmk-ink);background:radial-gradient(ellipse at 5% 0%,#fff1d5 0,transparent 42%),radial-gradient(ellipse at 94% 8%,#ffe8e5 0,transparent 44%),#fffaf6}
+.topbar{background:linear-gradient(115deg,#a91426 0%,#d72d36 57%,#ed6742 100%);box-shadow:0 10px 30px rgba(158,29,43,.17)}
+.card{background:#fff;border:1px solid var(--wmk-line);box-shadow:0 8px 28px rgba(130,60,52,.08);border-radius:18px}
+.wmk-welcome{background:linear-gradient(112deg,#fff0ed 0%,#fff5d8 67%,#ffedb7 100%);color:#8c2026;border:1px solid #f9e0c7;box-shadow:0 8px 24px rgba(153,56,40,.08)}
+.wmk-calendar{color:#922331;background:#fffdf7;border:1px solid #f4d7a8;box-shadow:0 4px 12px rgba(171,88,25,.08)}
+.dashboard-tabs,.wmk-tabs{scrollbar-width:thin;scrollbar-color:#f3b7a7 transparent}
+.tab-button{background:#fff5e9;color:#96362e;border:1px solid #f4dcd0;white-space:nowrap;border-radius:12px;transition:background .2s,transform .2s,box-shadow .2s}
+.tab-button:hover{background:#ffebce;transform:translateY(-1px)}
+.tab-button.active{background:linear-gradient(120deg,#c92031,#ed533f);color:#fff;border-color:transparent;box-shadow:0 5px 15px rgba(185,38,49,.22)}
+.btn-primary{background:linear-gradient(120deg,#c91e30,#ed513e);color:#fff;box-shadow:0 4px 12px rgba(185,38,49,.17)}
+.btn-success{background:linear-gradient(120deg,#118a6a,#22a87e);color:#fff}
+.btn-muted{background:#fff2df;color:#76433a}
+.btn-purple{background:#ba2c3a;color:#fff}
+.badge{background:#fff0d2;color:#87382a;border-color:#f2d7a6}
+.data-table th{background:#fff2d8;color:#773b31;border-bottom:1px solid #f1dcc0}
+.data-table td{border-bottom:1px solid #f6eae0}
+.data-table tbody tr:hover{background:#fff9eb}
+.input{border:1px solid #ebdcd2;background:#fff;color:#382d35}
+.input:focus{border-color:#dc6b53;box-shadow:0 0 0 3px rgba(220,107,83,.17)}
+.workspace{background:#352c32}.workspace-toolbar{background:linear-gradient(120deg,#9e1c2b,#d54337)}
+.modal-panel{border-radius:20px;border:1px solid #f2e1d8;box-shadow:0 28px 75px rgba(69,35,39,.23)}
+.wmk-tg-doc{border-radius:12px;transition:background .2s}
+.wmk-tg-doc:hover{background:#fff3d9}
+.wmk-tg-doc input{accent-color:#cc2936}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #e3a51b;outline-offset:2px}
+@media(max-width:720px){.card{border-radius:14px}.tab-button{padding:.58rem .8rem;font-size:.82rem}.data-table{min-width:780px}.modal-panel{max-height:94dvh;padding:1rem}.topbar{position:sticky}}
+@media(prefers-reduced-motion:reduce){.tab-button,.btn{transition:none!important;transform:none!important}}
+
+/* V9.1: contextual actions belong below navigation; show only relevant controls */
+.wmk-context-toolbar{margin-top:14px;margin-bottom:18px}
+.app-shell main[data-active-tab="action"] #acknowledge-all-btn,.app-shell main[data-active-tab="action"] #telegram-manual-btn,.app-shell main[data-active-tab="action"] #calendar-sort-btn{display:none!important}
+.app-shell main[data-active-tab="inbox"] #upload-btn,.app-shell main[data-active-tab="inbox"] #telegram-manual-btn,.app-shell main[data-active-tab="inbox"] #calendar-sort-btn{display:none!important}
+.app-shell main[data-active-tab="all"] #upload-btn,.app-shell main[data-active-tab="all"] #acknowledge-all-btn,.app-shell main[data-active-tab="all"] #telegram-manual-btn{display:none!important}
+.app-shell main[data-active-tab="acknowledged"] #upload-btn,.app-shell main[data-active-tab="acknowledged"] #acknowledge-all-btn,.app-shell main[data-active-tab="acknowledged"] #telegram-manual-btn,.app-shell main[data-active-tab="acknowledged"] #calendar-sort-btn{display:none!important}
+.wmk-tabs{margin-top:12px}
+
+/* V9.3: continuous horizontal tab strip instead of separate pill buttons */
+.dashboard-tabs-row{margin:18px 0 0;min-width:0}
+.dashboard-tabs.wmk-tabs{display:flex!important;align-items:stretch;gap:0!important;padding:0!important;margin:0!important;border:1px solid #f0d2b4;border-bottom:3px solid #cf2936;border-radius:15px 15px 0 0;background:#fff6e8;overflow-x:auto;overflow-y:hidden;box-shadow:0 4px 14px rgba(139,48,34,.06)}
+.dashboard-tabs.wmk-tabs .tab-button{display:flex;align-items:center;justify-content:center;flex:1 0 auto;min-height:52px;margin:0!important;padding:12px 17px;border:0!important;border-right:1px solid #f1d9c5!important;border-radius:0!important;background:transparent!important;color:#852b2b!important;box-shadow:none!important;transform:none!important;white-space:nowrap;font-weight:650;transition:background .15s,color .15s}
+.dashboard-tabs.wmk-tabs .tab-button:last-child{border-right:0!important}
+.dashboard-tabs.wmk-tabs .tab-button:hover{background:#ffe8b5!important}
+.dashboard-tabs.wmk-tabs .tab-button.active{background:linear-gradient(115deg,#bc1d2b,#e64b38)!important;color:white!important;box-shadow:inset 0 -3px 0 #ffd34f!important}
+@media(max-width:720px){.dashboard-tabs.wmk-tabs .tab-button{min-height:48px;padding:10px 14px;flex:0 0 auto}}
+
+/* V10 notification management */
+.wmk-v10-backdrop{z-index:1200}.wmk-v10-panel{width:min(1120px,96vw)!important;max-height:94vh;overflow:auto;padding:22px;background:#fffdfa;border-radius:18px}
+.wmk-v10-header,.wmk-v10-toolbar,.wmk-v10-filter{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.wmk-v10-header h2{font-weight:800;color:#a91f2d;font-size:1.35rem}.wmk-v10-period,.wmk-v10-actions{display:flex;gap:8px;flex-wrap:wrap}
+.wmk-v10-period button{border:1px solid #f2cda3;border-radius:11px;background:#fff4dd;padding:10px 20px;color:#8b2631;font-weight:700}.wmk-v10-period .wmk-v10-period-active{background:#b91f2d;color:white;border-color:#b91f2d}
+.wmk-v10-green,.wmk-v10-blue{padding:11px 16px;border:0;border-radius:11px;color:white;font-weight:750}.wmk-v10-green{background:#149b52}.wmk-v10-blue{background:#168ad1}.wmk-v10-blue:disabled{opacity:.5}
+.wmk-v10-filter .input{flex:1;min-width:210px;max-width:440px}.wmk-v10-docs{border:1px solid #f1dfc8;border-radius:14px;max-height:42vh;overflow:auto;background:white}
+.wmk-v10-doc{display:grid;grid-template-columns:22px minmax(120px,170px) minmax(0,1fr);align-items:start;gap:12px;padding:13px;border-bottom:1px solid #f6e8d8;cursor:pointer}.wmk-v10-doc:nth-child(even){background:#fff9ef}.wmk-v10-doc input{accent-color:#c52232;margin-top:5px}.wmk-v10-doc small{display:block;color:#986e6b;font-size:.77rem;margin-top:4px}.wmk-v10-subject{line-height:1.5}.wmk-v10-empty{padding:24px;text-align:center;color:#866d6a}
+.wmk-v10-manage{margin-top:16px;padding:16px;background:#fff6e7;border:1px solid #f2d7ae;border-radius:14px}.wmk-v10-manage h3{font-weight:800;color:#962d34}.wmk-v10-manage p{font-size:.85rem;margin:6px 0 14px}.wmk-v10-page-card{padding:12px;background:white;border:1px solid #edd6bc;border-radius:10px;margin:10px 0}.wmk-v10-page-card b{display:block;margin-bottom:6px}.wmk-v10-page-card .input{width:min(350px,100%);display:inline-block;margin-right:8px}.wmk-v10-thumbs{display:flex;gap:12px;overflow-x:auto;margin-top:12px}.wmk-v10-page-tile{width:125px;flex-shrink:0}.wmk-v10-page-tile img{width:100%;border:1px solid #e5d4c1}.wmk-v10-page-tile small{display:block;text-align:center}.wmk-v10-pdf,.wmk-v10-footer-label{display:block;margin-top:15px}.wmk-v10-footer-label textarea{display:block;width:100%;margin-top:5px}#tgmanual-status{margin-top:12px;color:#8f2530}
+@media(max-width:650px){.wmk-v10-panel{padding:13px}.wmk-v10-doc{grid-template-columns:20px 1fr}.wmk-v10-subject{grid-column:2}.wmk-v10-actions{width:100%}.wmk-v10-actions button{flex:1}}
+
+/* V10.1: Notification center is an actual dashboard tab, not the old modal. */
+.wmk-notification-mode .wmk-context-toolbar,.wmk-notification-mode #calendar-active-filter,.wmk-notification-mode .table-wrap,.wmk-notification-mode #document-pagination{display:none!important}
+.wmk-v10-inline{position:relative;width:100%;margin:20px 0 40px;display:block}
+.wmk-v10-inline .wmk-v10-panel{position:static!important;display:block!important;width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;margin:0!important;box-shadow:0 10px 30px rgba(85,30,20,.08);border:1px solid #f1d6b3;border-radius:18px;background:#fff}
+.wmk-v10-inline .wmk-v10-docs{max-height:65vh;overflow-y:auto}
+.wmk-v10-inline .wmk-v10-toolbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:700px){.wmk-v10-inline .wmk-v10-toolbar{align-items:stretch}.wmk-v10-inline .wmk-v10-actions{flex-wrap:wrap}}
+
+/* V10.2: notification center is a true dashboard section, not a popup */
+.wmk-v10-inline{margin:18px 0 30px!important;padding:0!important;box-shadow:none!important}
+.wmk-v10-inline .wmk-v10-panel{border:1px solid #f0d9b7!important;box-shadow:none!important;border-radius:14px!important;background:#fffdfa!important;padding:20px!important}
+.wmk-v10-inline .wmk-v10-docs{max-height:none!important;overflow:visible!important}
+.wmk-v10-inline .wmk-v10-header{border-bottom:1px solid #f0ddc6;padding-bottom:12px}
+.wmk-simple-merge{padding:18px;border:1px solid #f0d5ac;border-radius:16px;background:#fff9ed;margin:20px 0}
+.wmk-simple-merge h3{font-size:1.1rem;font-weight:800;color:#9f2530;margin-bottom:14px}
+.wmk-dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;min-height:180px;border:2px dashed #dfad65;border-radius:14px;background:#fff;cursor:pointer;padding:20px;color:#8d3034}
+.wmk-dropzone.dragging,.wmk-dropzone:hover,.wmk-dropzone:focus-visible{background:#fff0ce;border-color:#bc2635;outline:none}
+.wmk-dropzone .wmk-drop-icon{font-size:2rem}.wmk-dropzone small{color:#8b7772}
+.wmk-dropzone input{max-width:100%;font-size:.85rem;color:#6f5550}
+
+.topbar .brand-mark{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+
+/* WMK V10.4 monthly filter */
+
+/* V10.5 — clerk work links */
+.wmk-worklinks-header{background:#161616!important;color:#fff!important;border:1px solid #383838!important;border-radius:13px;padding:12px 17px;font-weight:800;white-space:nowrap}
+.wmk-worklinks-header:hover{background:#343434!important}
+.wmk-worklinks-overlay{position:fixed;inset:0;z-index:99990;background:rgba(24,17,28,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+.wmk-worklinks-dialog{width:min(820px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:25px;box-shadow:0 25px 90px #0004;padding:28px;color:#24202a}
+.wmk-worklinks-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wmk-worklinks-head h2{font-size:27px;font-weight:850;margin:0;color:#24202a}
+.wmk-worklinks-head>div{display:flex;align-items:center;gap:10px}
+.wmk-worklinks-edit,.wmk-worklinks-close{border:0;border-radius:12px;padding:9px 14px;background:#fff0e0;color:#822c31;cursor:pointer;font-weight:700}
+.wmk-worklinks-close{font-size:24px;line-height:1}
+.wmk-worklinks-subtitle{color:#777;margin:8px 0 24px}
+.wmk-worklinks-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.wmk-worklink-card{min-height:184px;background:#fff0f4;border:1px solid #ffd2df;border-radius:20px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-decoration:none;color:#20202a;transition:transform .15s,box-shadow .15s}
+.wmk-worklink-card:nth-child(4n+2){background:#edf5ff;border-color:#d0e6ff}.wmk-worklink-card:nth-child(4n+3){background:#e9f9f0;border-color:#c5ecd9}.wmk-worklink-card:nth-child(4n+4){background:#fff8df;border-color:#fbe7a8}
+.wmk-worklink-card:hover{transform:translateY(-3px);box-shadow:0 9px 23px #0001}.wmk-worklink-card strong{font-size:20px}.wmk-worklink-card span:last-child{font-size:13px;color:#60636e}
+.wmk-worklink-image{width:74px;height:74px;object-fit:contain;border-radius:12px}.wmk-worklink-emoji{font-size:64px;line-height:1.2}
+.wmk-worklinks-fields{display:flex;flex-direction:column;gap:12px}.wmk-worklinks-entry{display:grid;grid-template-columns:64px 1fr 1.4fr 105px 1.2fr auto;align-items:end;gap:9px;padding:13px;background:#faf8f8;border:1px solid #eee;border-radius:14px}.wmk-worklinks-entry label{font-size:12px;color:#655;min-width:0}.wmk-worklinks-entry .input{width:100%;margin-top:5px;font-size:13px}.wmk-worklinks-thumb .wmk-worklink-emoji{font-size:38px}.wmk-worklinks-thumb .wmk-worklink-image{width:45px;height:45px}.wmk-wl-remove{background:#ffe7eb;color:#a1122a;border:0;border-radius:9px;padding:10px;cursor:pointer}.wmk-worklinks-editor-actions{display:flex;justify-content:space-between;gap:12px;margin-top:20px}.wmk-wl-add,.wmk-wl-save{border:0;border-radius:12px;padding:12px 18px;cursor:pointer;font-weight:800}.wmk-wl-add{background:#ffe9f0;color:#a71f43}.wmk-wl-save{background:#b91f2d;color:white}
+@media(max-width:800px){.wmk-worklinks-entry{grid-template-columns:50px 1fr 1fr}.wmk-worklinks-entry label:nth-of-type(2){grid-column:2/4}.wmk-worklinks-entry label:nth-of-type(4){grid-column:1/4}.wmk-worklinks-dialog{padding:17px}}
+@media(max-width:500px){.wmk-worklinks-grid{gap:9px}.wmk-worklink-card{min-height:155px;padding:10px}.wmk-worklink-card strong{font-size:16px}.wmk-worklink-emoji{font-size:45px}.wmk-worklinks-head h2{font-size:22px}}
+
+/* V10.6 settings refinement and notification send action */
+.wmk-v10-blue{background:#168bd0;color:#fff;border:0;border-radius:12px;padding:12px 20px;font-weight:700;cursor:pointer}
+.wmk-v10-blue:hover:not(:disabled){background:#0876b9}
+.wmk-v10-blue:disabled{opacity:.45;cursor:not-allowed}
+.settings-shell{border:1px solid #f0d8b6;box-shadow:0 24px 80px rgba(88,35,32,.18)}
+.settings-sidebar{background:linear-gradient(180deg,#fff3e7,#fffaf4)}
+.settings-content{background:linear-gradient(150deg,#fff,#fff9ef)}
+.settings-sidebar nav button.active,.settings-sidebar nav button[aria-current="page"]{background:#fff1d6;color:#a51d2b;border-color:#e9ba80}
+.settings-content-section h2{color:#ad2031}
+.settings-actions .btn-primary{background:#c52335;color:#fff}
+
+/* V10.8: always-visible manual Telegram send action */
+.wmk-v10-inline .wmk-v10-toolbar .wmk-v10-actions{display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;gap:10px;flex-wrap:wrap}
+.wmk-v10-inline #tgmanual-send-selected{display:inline-flex!important;visibility:visible!important;align-items:center;justify-content:center;min-width:195px;min-height:44px;background:#168ad1!important;color:#fff!important;position:relative;z-index:1}
+.wmk-v10-inline #tgmanual-send-selected:disabled{opacity:.65!important;cursor:not-allowed}
+
+/* V10.9: chronological filtering and sorting controls */
+.wmk-v109-field{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#922d36;min-width:185px}
+.wmk-v109-field .input{width:100%;min-width:0;max-width:none;font-size:14px;padding:9px 12px}
+@media(max-width:700px){.wmk-v109-field{flex:1;min-width:145px}.wmk-v10-filter .input{max-width:none}}
+
+/* V10.11 Telegram simplified settings */
+.wmk-tg-simple .switch-row{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border:1px solid #f0d8b7;border-radius:14px;background:#fffaf0;margin:12px 0}.wmk-tg-simple .switch-row b{color:#9e2030;font-size:16px}.wmk-tg-simple .switch-row small{display:block;color:#168b50;font-weight:700;margin-top:4px}.wmk-tg-simple .switch-row input{width:24px;height:24px;accent-color:#169e5a}
+
+
+/* WMK V10.15 — school-wide shortcuts (all roles) */
+.topbar .wmk-school-shortcuts { display:flex; align-items:stretch; flex-wrap:wrap; gap:9px; min-width:0; }
+.topbar .wmk-school-shortcut { display:flex; align-items:center; gap:9px; padding:8px 11px; min-height:59px; border-radius:14px; border:1px solid rgba(255,255,255,.55); box-shadow:0 4px 12px rgba(30,25,35,.14); text-decoration:none!important; transition:transform .16s ease,box-shadow .16s ease,background .16s ease; min-width:0; }
+.topbar .wmk-school-shortcut:hover,.topbar .wmk-school-shortcut:focus-visible { transform:translateY(-2px); box-shadow:0 8px 18px rgba(30,25,35,.2); outline:2px solid rgba(255,255,255,.9); outline-offset:2px; }
+.topbar .wmk-school-shortcut-portal { background:#fff1df; color:#842b37!important; border-color:#f5cf99; }
+.topbar .wmk-school-shortcut-portal:hover { background:#ffe9c9; }
+.topbar .wmk-school-shortcut-search { background:#262d42; color:#fff!important; border-color:#536075; }
+.topbar .wmk-school-shortcut-search:hover { background:#37435e; }
+.topbar .wmk-school-shortcut-logo { width:40px; height:40px; border-radius:11px; background:#fff; border:1px solid #f0d8bb; object-fit:contain; flex-shrink:0; padding:2px; }
+.topbar .wmk-school-shortcut-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:11px; background:#414d64; font-size:31px; line-height:1; color:#fff; flex-shrink:0; }
+.topbar .wmk-school-shortcut-copy { display:flex; flex-direction:column; gap:1px; min-width:0; white-space:normal; }
+.topbar .wmk-school-shortcut-copy strong { font-size:.91rem; font-weight:900; line-height:1.2; }
+.topbar .wmk-school-shortcut-copy small { font-size:.72rem; font-weight:650; line-height:1.3; opacity:.88; }
+.topbar .wmk-school-shortcut-arrow { opacity:.75; font-size:1.05rem; flex-shrink:0; align-self:flex-start; }
+@media (max-width:800px) {
+  .topbar .wmk-school-shortcuts { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .topbar .wmk-school-shortcut { padding:8px; min-height:59px; }
+  .topbar .wmk-school-shortcut-copy strong { font-size:.86rem; }
+  .topbar .wmk-school-shortcut-copy small { font-size:.69rem; }
+}
+@media (max-width:380px) {
+  .topbar .wmk-school-shortcut-logo,.topbar .wmk-school-shortcut-icon { width:32px; height:32px; }
+  .topbar .wmk-school-shortcut-icon { font-size:24px; }
+  .topbar .wmk-school-shortcut-arrow { display:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .topbar .wmk-school-shortcut { transition:none; }
+}
+
+/* WMK Saraban V10.16 — Modern Minimal / Enterprise dashboard.
+   Scoped to app-shell to preserve all workflow/PDF/settings modal styles. */
+html,body {scroll-behavior:auto}
+.app-shell{min-height:100vh;background:#f4f7fd;color:#1c2944}
+.app-shell .topbar{background:rgba(255,255,255,.98)!important;color:#192647!important;border-bottom:1px solid #e5ebf4;box-shadow:0 2px 16px rgba(25,50,91,.06)!important;position:sticky;top:0;z-index:40}
+.app-shell .topbar > div{max-width:1740px!important;gap:12px!important;min-height:76px}
+.app-shell .brand-mark{flex:1 1 auto;gap:12px!important;min-width:0}
+.app-shell .brand-logo{height:51px;width:51px;object-fit:contain}
+.app-shell .brand-title-main{font-size:1.12rem!important;font-weight:850;color:#1a2a49;line-height:1.35}
+.app-shell .brand-title-sub{color:#64748b!important;font-size:.66rem}
+.app-shell .pixel-build{display:none!important}
+.app-shell .topbar .wmk-school-shortcuts{display:flex;flex-wrap:wrap;gap:8px;width:auto}
+.app-shell .topbar .wmk-school-shortcut{background:#f4f7fe;color:#193054!important;border:1px solid #e4eaf5;box-shadow:0 2px 6px rgba(23,54,99,.04);border-radius:12px;min-height:45px;padding:7px 11px;transition:background .13s ease,box-shadow .13s ease!important}
+.app-shell .topbar .wmk-school-shortcut:hover{transform:none!important;background:#e8f0ff;box-shadow:0 3px 10px rgba(23,54,99,.12)}
+.app-shell .topbar .wmk-school-shortcut-logo,.app-shell .topbar .wmk-school-shortcut-icon{width:29px;height:29px;border-radius:7px;padding:2px;background:#fff;font-size:22px;color:#1f63cc}
+.app-shell .topbar .wmk-school-shortcut-copy strong{font-size:.83rem;font-weight:750}
+.app-shell .topbar .wmk-school-shortcut-copy small{font-size:.65rem;color:#687992}
+.app-shell .topbar .wmk-school-shortcut-arrow{font-size:.85rem;color:#4d6d9c}
+.app-shell .topbar .btn{font-size:.8rem}
+.app-shell .topbar .text-amber-100{color:#63748e!important}
+.app-shell .topbar #download-center-btn{background:#eef4ff!important;color:#28529c!important;border:1px solid #dbe7fb}
+.app-shell .topbar #logout-btn{background:#fff1f1!important;color:#9d3446!important}
+.app-shell .topbar .settings-gear-btn{color:#273d63!important}
+.app-shell main{max-width:1740px!important;display:grid;grid-template-columns:244px minmax(0,1fr);column-gap:22px;row-gap:16px;align-content:start;padding-top:24px!important;padding-bottom:36px!important}
+.app-shell main > :not(.wmk-dashboard-sidebar){grid-column:2;min-width:0}
+.app-shell main > .wmk-dashboard-sidebar{grid-column:1;grid-row:1 / span 8;position:sticky;top:102px;align-self:start;background:#fff;border:1px solid #e9eef7;border-radius:20px;box-shadow:0 8px 24px rgba(24,45,88,.045);padding:15px;min-height:calc(100vh - 142px);display:flex;flex-direction:column;gap:10px}
+.wmk-sidebar-user{display:flex;align-items:center;gap:12px;padding:11px;border-radius:15px;background:#f6f9ff;min-width:0}
+.wmk-sidebar-avatar{width:43px;height:43px;display:grid;place-items:center;flex-shrink:0;background:#dbeaff;color:#2165d4;border-radius:14px;font-size:1.2rem;font-weight:800}
+.wmk-sidebar-user strong{display:block;color:#1a2f51;font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:142px}
+.wmk-sidebar-user small{display:block;color:#76849a;font-size:.72rem}
+.wmk-sidebar-home{background:#176bd8;color:#fff;border:0;border-radius:12px;display:flex;gap:14px;align-items:center;padding:13px 14px;font-weight:750;cursor:pointer;text-align:left;transition:background .15s}
+.wmk-sidebar-home:hover{background:#1151aa}
+.wmk-sidebar-section-title{font-size:.69rem;text-transform:uppercase;letter-spacing:.08em;color:#98a5b8;font-weight:700;padding:12px 13px 2px}
+.app-shell .dashboard-tabs-row{margin:0!important;display:block!important;min-width:0}
+.app-shell .dashboard-tabs.wmk-tabs{border:0!important;display:flex!important;flex-direction:column;gap:5px!important;padding:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;border-radius:0!important}
+.app-shell .dashboard-tabs.wmk-tabs .tab-button{border:0!important;border-radius:12px!important;display:block!important;min-height:43px!important;text-align:left!important;flex:auto!important;font-size:.82rem!important;padding:10px 13px!important;color:#465775!important;background:transparent!important;box-shadow:none!important;white-space:normal;transition:background .12s,color .12s!important}
+.app-shell .dashboard-tabs.wmk-tabs .tab-button:hover{background:#f0f5ff!important;color:#145dcc!important}
+.app-shell .dashboard-tabs.wmk-tabs .tab-button.active{background:#e8f1ff!important;color:#1264cc!important;box-shadow:none!important}
+.wmk-sidebar-footer{margin-top:auto;border-top:1px solid #edf1f8;padding:15px 9px 4px;font-weight:750;font-size:.77rem;color:#71829b;display:flex;justify-content:space-between}
+.wmk-sidebar-footer span{font-weight:500}
+.app-shell .wmk-welcome{position:relative;overflow:hidden;margin:0;border:1px solid #dfebfb!important;min-height:154px;border-radius:19px!important;background:linear-gradient(113deg,#f3f8ff 0%,#e2efff 61%,#c3dffe 100%)!important;box-shadow:0 6px 20px rgba(23,65,129,.06)!important;color:#193459!important;padding:24px 30px!important}
+.app-shell .wmk-welcome::after{content:"";position:absolute;right:12%;top:-130px;width:330px;height:330px;border:65px solid rgba(255,255,255,.26);border-radius:50%;pointer-events:none}
+.app-shell .wmk-welcome-copy{position:relative;z-index:1}
+.app-shell .wmk-welcome-small{color:#496a9b;font-weight:650;font-size:.9rem}
+.app-shell .wmk-welcome strong{font-size:1.55rem!important;line-height:1.4;color:#142f59;margin:4px 0!important}
+.app-shell .wmk-welcome-copy > div:last-child{font-size:.84rem;color:#546b8a}
+.app-shell .wmk-calendar{position:relative;z-index:1;background:rgba(255,255,255,.78)!important;border:1px solid rgba(255,255,255,.88);box-shadow:0 3px 12px rgba(32,86,164,.06);color:#2d5d9b!important}
+.wmk-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.wmk-overview-card{border:1px solid #e6edf9;border-radius:17px;box-shadow:0 4px 14px rgba(35,62,112,.045);text-align:left;padding:19px 17px;display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer;transition:box-shadow .13s,background .13s;color:#233758}
+.wmk-overview-card:hover{box-shadow:0 8px 21px rgba(35,62,112,.13);filter:saturate(1.08)}
+.wmk-stat-action{background:#eaf3ff}.wmk-stat-inbox{background:#e7f9f2}.wmk-stat-all{background:#f1e9ff}.wmk-stat-ack{background:#fff1df}
+.wmk-overview-icon{width:47px;height:47px;flex-shrink:0;border-radius:14px;display:grid;place-items:center;background:#2c92ef;color:#fff;font-size:1.7rem;font-weight:750}
+.wmk-stat-inbox .wmk-overview-icon{background:#1cbf80}.wmk-stat-all .wmk-overview-icon{background:#9663e9}.wmk-stat-ack .wmk-overview-icon{background:#ffb13e}
+.wmk-overview-copy{min-width:0;display:block;line-height:1.3;flex:1}
+.wmk-overview-copy small{display:block;font-size:.76rem;font-weight:700;color:#364d70}
+.wmk-overview-copy strong{display:inline-block;font-size:1.65rem;color:#142a50;font-weight:850;font-variant-numeric:tabular-nums;margin-top:3px}
+.wmk-overview-copy em{font-size:.69rem;color:#70809b;font-style:normal;margin-left:5px}
+.wmk-overview-arrow{color:#6a89b5;font-size:1.18rem}
+.wmk-table-title{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 3px 0}
+.wmk-table-title h2{font-size:1.14rem;font-weight:800;color:#19345b;margin:0}
+.wmk-table-title p{margin:2px 0 0;color:#8996a9;font-size:.77rem}
+.wmk-sync-indicator{font-size:.73rem;color:#247c61;background:#e9f9f2;border:1px solid #d5f0e3;border-radius:100px;padding:7px 11px;white-space:nowrap}
+.wmk-sync-indicator.wmk-sync-offline{color:#975f24;background:#fff5e5;border-color:#ffe6bb}
+.app-shell .wmk-context-toolbar{background:#fff;border:1px solid #e7edf6;border-radius:16px;padding:13px 16px;margin-bottom:0!important;box-shadow:0 3px 14px rgba(35,62,112,.035)}
+.app-shell .table-wrap{background:#fff!important;border:1px solid #e7edf6!important;border-radius:17px!important;box-shadow:0 4px 20px rgba(35,62,112,.055);margin-top:0!important}
+.app-shell .data-table{min-width:740px}
+.app-shell .data-table thead{background:#f3f6fb}
+.app-shell .data-table th{font-weight:800;color:#536785;font-size:.77rem}
+.app-shell .data-table td{border-bottom:1px solid #edf1f7}
+.app-shell .data-table tbody tr:hover{background:#f9fbff}
+.app-shell #document-pagination{padding:0 4px}
+.app-shell button:focus-visible,.app-shell a:focus-visible{outline:3px solid #85b7ff;outline-offset:2px}
+@media(max-width:1300px){.app-shell .topbar > div{flex-wrap:wrap}.app-shell .brand-mark{flex-wrap:wrap}.wmk-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:940px){.app-shell main{grid-template-columns:1fr;gap:12px}.app-shell main > :not(.wmk-dashboard-sidebar),.app-shell main > .wmk-dashboard-sidebar{grid-column:1}.app-shell main > .wmk-dashboard-sidebar{grid-row:auto;position:static;min-height:0;order:0}.app-shell main > .wmk-welcome{order:1}.app-shell main > .wmk-overview{order:2}.app-shell main > .wmk-table-title{order:3}.app-shell main > .wmk-context-toolbar{order:4}.app-shell main > #calendar-active-filter{order:5}.app-shell main > .table-wrap{order:6}.app-shell main > #document-pagination{order:7}.app-shell .dashboard-tabs.wmk-tabs{flex-direction:row!important;flex-wrap:wrap;gap:4px!important}.app-shell .dashboard-tabs.wmk-tabs .tab-button{flex:0 1 auto!important}.wmk-sidebar-footer{display:none}}
+@media(max-width:640px){.app-shell .topbar > div{padding:10px 12px!important}.app-shell .brand-title-main{font-size:.95rem!important}.app-shell .topbar .wmk-school-shortcuts{width:100%;display:grid;grid-template-columns:1fr 1fr}.app-shell .topbar .wmk-school-shortcut{min-width:0;padding:6px}.app-shell main{padding:12px!important}.app-shell .wmk-welcome{padding:18px!important;display:flex;flex-direction:column;gap:12px}.app-shell .wmk-welcome strong{font-size:1.18rem!important}.app-shell .wmk-calendar{align-self:stretch;text-align:left;padding:9px!important}.wmk-overview{gap:9px}.wmk-overview-card{gap:7px;padding:12px 9px}.wmk-overview-icon{width:32px;height:32px;font-size:1.2rem}.wmk-overview-copy small{font-size:.65rem}.wmk-overview-copy strong{font-size:1.27rem}.wmk-overview-arrow{display:none}.wmk-table-title{align-items:flex-start;flex-wrap:wrap}.app-shell .wmk-context-toolbar{padding:10px}.app-shell .wmk-context-toolbar > div{width:100%}.app-shell .wmk-context-toolbar input{width:100%;flex:1}.app-shell .data-table{min-width:780px}}
+@media(prefers-reduced-motion:reduce){.app-shell *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
