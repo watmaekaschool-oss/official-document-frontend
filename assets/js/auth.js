@@ -1,0 +1,582 @@
+  function gasCall(functionName, ...args) {
+    const started = performance.now();
+    const record = ok => {
+      const metrics = window.WMK_RPC_METRICS || (window.WMK_RPC_METRICS = []);
+      metrics.push({name: functionName, ms: Math.round(performance.now() - started), ok});
+      if (metrics.length > 100) metrics.shift();
+    };
+    return new Promise((resolve, reject) => {
+      if (!window.google || !google.script || !google.script.run) {
+        reject(new Error('หน้านี้ต้องเปิดผ่านลิงก์ Google Apps Script Web App'));
+        return;
+      }
+      const runner = google.script.run
+        .withSuccessHandler(value => { record(true); resolve(value); })
+        .withFailureHandler(error => { record(false); reject(new Error(error && error.message ? error.message : String(error))); });
+      runner[functionName](...args);
+    });
+  }
+
+  function loading(title, text = '') {
+    // WMK v3.0.7 patch: calm, compact loader without the segmented spinning ring.
+    const safeTitle = escapeHtml(title || 'กำลังดำเนินการ');
+    const safeText = text ? `<p class="wmk-loading-description">${escapeHtml(text)}</p>` : '';
+    Swal.fire({
+      html: `<div class="wmk-loading-content" role="status" aria-live="polite" aria-label="${safeTitle}">
+        <div class="wmk-loading-mark" aria-hidden="true"><span>WMK</span><i></i></div>
+        <div class="wmk-loading-title">${safeTitle}</div>${safeText}
+        <div class="wmk-loading-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>`,
+      showConfirmButton: false, allowOutsideClick: false, allowEscapeKey: false,
+      customClass: { popup: 'wmk-loading-popup' },
+    });
+  }
+
+  function showError(error) {
+    const message = error && error.message ? error.message : String(error || 'เกิดข้อผิดพลาด');
+    Swal.fire({title:'เกิดข้อผิดพลาด', text:message, icon:'error'});
+    if (/เซสชันหมดอายุ|เข้าสู่ระบบใหม่/i.test(message)) clearSession();
+  }
+
+  function getWebDeviceId_() {
+    const key = 'officialDocWebDeviceId';
+    try { let value = localStorage.getItem(key) || '';
+    if (!value) {
+      value = 'WEB-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12);
+      localStorage.setItem(key, value);
+    }
+    return value; } catch(_){return 'partitioned';}
+  }
+
+  function webClientInfo_() {
+    return {
+      deviceId: getWebDeviceId_(),
+      platform: /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'ios-web' : (/Android/i.test(navigator.userAgent) ? 'android-web' : 'desktop-web'),
+      userAgent: navigator.userAgent || '',
+    };
+  }
+
+  function clearSession(notifyTabs = true) {
+    if (notifyTabs && state.token) publishSessionLogout_();
+    try{for(const k of Object.keys(sessionStorage))if(k.startsWith('wmkPos:'))sessionStorage.removeItem(k);}catch(_){}
+    document.querySelectorAll('.quick-pdf-viewer #quick-pdf-close').forEach(button => button.click());
+    if (document.getElementById('workspace-view')) closeWorkspace();
+    deferredPaint406_ = false;
+    window.resetAcknowledgements_?.();
+    window.Swal?.close();
+    document.querySelectorAll('.modal-backdrop,.settings-backdrop,.wmk-worklinks-overlay,.stamp-tool-backdrop,.handwriting-backdrop,.office410').forEach(el=>el.remove());
+    state.adminUsers=[];state.allUsers=[];state.revision='';state.handwritingHistory=[];state.handwritingDataUrl='';state.handwritingTarget=null;
+    invalidateQuickFiles_();
+    dashboardRequest_ = null;backoff410=nextPoll410=0;wmkPaperSummary_=null;wmkPaperLastPoll_=0;
+    dashboardLastSyncAt_ = 0;
+    dashboardDataSignature_ = '';
+    if(typeof workLinksCache!=='undefined')workLinksCache=null;
+    clearTimeout(remoteRefreshTimer_);
+    remoteRefreshTimer_ = null;
+    lastRemoteRefresh_ = 0;
+    state.appSettings = state.displaySettings = null;
+    state.allDocs = []; state.inboxDocs = []; state.actionDocs = [];
+    state.completedDocs = []; state.acknowledgedDocs = [];
+    docByIdMap_.clear();
+    state.token = '';
+    state.user = null;
+    storeToken410('');
+    renderLogin();
+  }
+
+  const boot410 = window.APP_BOOTSTRAP || {};
+  const $410=id=>document.getElementById(id);
+  function metric410(name,start){
+    const data=window.WMK_TIMINGS||(window.WMK_TIMINGS=[]);
+    data.push({name,ms:Math.round(performance.now()-start)});
+    if(data.length>150)data.shift();
+  }
+  let presentation410={},mediaUrls410=[],loginTimer410,loginCleanup410;
+  function releaseLogin410(){
+    clearInterval(loginTimer410);
+    loginCleanup410?.();loginCleanup410=null;
+    mediaUrls410.splice(0).forEach(url=>URL.revokeObjectURL(url));
+  }
+  function storeToken410(token){
+    try{localStorage.removeItem('officialDocToken');}catch(_){}
+    try{if(token)sessionStorage.setItem('officialDocToken',token);else sessionStorage.removeItem('officialDocToken');}catch(_){}
+  }
+  const modules410=new Map();
+  function workspaceModules410(){
+    return Promise.all(['dashboard','documents','acknowledgement','notifications','pdf-editor','settings','office'].map(name=>{
+      if(window.__WMK_MODULE_READY__?.[name])return;
+      if(!modules410.has(name)) modules410.set(name,new Promise((resolve,reject)=>{
+        const el=document.createElement('script');
+        el.src=boot410.base+'/assets/js/'+name+'.js?v='+encodeURIComponent(boot410.frontendVersion);
+        el.async=false;
+        el.onerror=()=>{modules410.delete(name);reject(Error('โหลดโมดูล '+name+' ไม่สำเร็จ'));};
+        el.onload=()=>window.__WMK_MODULE_READY__?.[name]?resolve():el.onerror();
+        document.head.append(el);
+      }));
+      return modules410.get(name);
+    }));
+  }
+  function renderLogin(){
+    releaseLogin410();
+    root.innerHTML=`
+    <main class="gate410">
+      <section class="film410">
+        <img id="poster410" alt="" hidden><video id="video410" playsinline muted loop autoplay hidden></video>
+        <header><img id="logo410" alt="" hidden><strong id="school410">โรงเรียนวัดแม่กะ</strong></header>
+        <div><small>WMK &nbsp; / &nbsp; SARABAN</small><h1 id="welcome410">ยินดีต้อนรับ</h1><p id="news410"></p></div>
+        <button id="pause410" hidden>หยุดวิดีโอ</button>
+      </section>
+      <section class="access410" id="login-form">
+        <time id="time410"></time><div>
+        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.1.0</span>
+        <h2 id="system410">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
+        <p id="intro410">เลือกชื่อและยืนยันตัวตนด้วยบัญชี Google ของโรงเรียน</p>
+        <p id="notice410" hidden></p>
+        <button class="primary410" id="choose410">เข้าสู่ระบบ &nbsp; →</button>
+        <div id="accounts410" hidden><label>บัญชีผู้ใช้งาน<select id="account410"></select></label>
+        <button class="primary410" id="google410">ยืนยันด้วย Google ↗</button></div>
+        <p id="feedback410" role="alert"></p></div>
+        <footer><span id="status410">กำลังตรวจสอบการเชื่อมต่อ…</span><span id="help410"></span></footer>
+      </section>
+    </main>`;
+    const gate=$410('login-form'),choose=$410('choose410'),select=$410('account410'),submit=$410('google410'),error=$410('feedback410');
+    const time=()=>{if(gate.isConnected)$410('time410').textContent=new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'full',timeStyle:'medium'});};
+    time();loginTimer410=setInterval(time,1000);
+    let popup,opts,busy=false,monitor;
+    const reset=()=>{clearInterval(monitor);popup?.close();popup=null;busy=false;gate.removeAttribute('aria-busy');submit.disabled=select.disabled=false;};
+    const expired=()=>{reset();choose.hidden=false;choose.textContent='เลือกรายชื่ออีกครั้ง';$410('accounts410').hidden=true;};
+    const message=async e=>{
+      if(!popup||e.source!==popup||e.origin!==new URL(boot410.base).origin||!gate.isConnected)return;
+      if(e.data?.type==='wmk-ready'){
+        popup.postMessage({type:'wmk-init',clientId:opts.clientId,nonce:opts.nonce},e.origin);return;
+      }
+      if(e.data?.type!=='wmk-google'||opts.nonce!==e.data.nonce||!e.data.credential)return;
+      clearInterval(monitor);popup.close();popup=null;
+      error.textContent='กำลังยืนยันบัญชี…';
+      try{
+        const res=await gasCall('wmkLoginStep',select.value,e.data.credential,opts.nonce,webClientInfo_());
+        if(!gate.isConnected||!res?.success||!res.token)throw Error('ไม่สามารถเข้าสู่ระบบได้');
+        state.token=res.token;state.user=res.user;storeToken410(state.token);
+        state.tab=normalizedRoleKey()==='ครู'?'inbox':isSystemDocumentAdmin()?'all':'action';
+        loading('กำลังเปิดทะเบียนหนังสือ');
+        await loadDashboard(); Swal.close();
+      }catch(err){
+        if(!gate.isConnected)return;
+        if(state.token){Swal.close();clearSession();showError(err);return;}
+        expired();error.textContent=err.message;
+      }
+    };
+    addEventListener('message',message);
+    loginCleanup410=()=>{removeEventListener('message',message);reset();};
+    choose.onclick=async()=>{
+      if(choose.disabled||busy)return;
+      gate.setAttribute('aria-busy','true');choose.disabled=true;choose.textContent='กำลังโหลดรายชื่อ…';error.textContent='';
+      try{
+        opts=await gasCall('getWmkLoginOptions');
+        if(!gate.isConnected)return;
+        if(!opts.users.length)throw Error('ไม่พบบัญชีที่เปิดใช้งาน กรุณาติดต่อผู้ดูแล');
+        select.replaceChildren(new Option('เลือกรายชื่อของคุณ',''),...opts.users.map(u=>new Option(u.name+' • '+u.role,u.username)));
+        choose.hidden=true;$410('accounts410').hidden=false;select.focus();submit.disabled=true;
+        select.onchange=()=>{submit.disabled=!select.value;};
+        workspaceModules410().catch(()=>{});
+        if(boot410.configureIdentity&&!$410('identity410')){
+          const a=document.createElement('a');a.download='identity.json';a.target='_self';a.id='identity410';
+          a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({origin:location.origin,clientId:opts.clientId,webAppUrl:boot410.webAppUrl}));
+          a.textContent='ดาวน์โหลด identity.json สำหรับผู้ดูแล';gate.append(a);
+        }
+      }catch(err){error.textContent=err.message;}
+      finally{choose.disabled=false;choose.textContent='เข้าสู่ระบบ →'; if(gate.isConnected&&choose.hidden===false)gate.removeAttribute('aria-busy');}
+    };
+    submit.onclick=()=>{
+      if(busy||!select.value)return;
+      busy=select.disabled=submit.disabled=true;error.textContent='ยืนยันตัวตนในหน้าต่าง Google';
+      popup=window.open(boot410.base+'/signin.html','_blank','popup,width=490,height=610');
+      if(!popup){error.textContent='โปรดอนุญาตหน้าต่างป๊อปอัปแล้วลองอีกครั้ง';reset();return;}
+      monitor=setInterval(()=>{if(popup?.closed){expired();error.textContent='ปิดหน้าต่างยืนยันแล้ว';}},500);
+    };
+    metric410('login.shell',0);
+    gasCall('getLoginPresentation').then(cfg=>{
+      if(!gate.isConnected)return;
+      presentation410=cfg;
+      const show=(id,text)=>{$410(id).textContent=text||'';$410(id).hidden=!text;};
+      show('school410',cfg.SCHOOL_NAME);show('system410',cfg.SYSTEM_NAME);show('welcome410',cfg.WELCOME_TEXT);
+      ['news410','notice410'].forEach(id=>show(id,cfg.SHOW_ANNOUNCEMENT?cfg.ANNOUNCEMENT:''));
+      show('help410',cfg.SUPPORT_CONTACT);
+      show('status410',cfg.SHOW_SYSTEM_STATUS?(cfg.ready?'● เชื่อมต่อระบบแล้ว':'ยังไม่ได้กำหนด Google Client ID'):'');
+      $410('time410').hidden=!cfg.SHOW_CLOCK;
+      const media=async(key,id)=>{
+        if(!cfg.media.includes(key))return;
+        try{
+          const file=await gasCall('getLoginMedia',key);
+          if(!file||!gate.isConnected)return;
+          const data=Uint8Array.from(atob(file.data),ch=>ch.charCodeAt(0));
+          const url=URL.createObjectURL(new Blob([data],{type:file.mime}));mediaUrls410.push(url);
+          if(id==='icon'){
+            const icon=document.querySelector('link[rel=icon]')||document.createElement('link');
+            icon.rel='icon';icon.href=url;document.head.append(icon);return;
+          }
+          const el=$410(id);
+          el.onerror=()=>{el.hidden=true;};
+          if(id==='video410'){
+            const pause=$410('pause410');
+            el.muted=cfg.VIDEO_MUTED;el.loop=cfg.VIDEO_LOOP;
+            el.onplaying=()=>{el.hidden=false;pause.hidden=false;pause.textContent='หยุดวิดีโอ';};
+            el.onpause=()=>pause.textContent='เล่นวิดีโอ';
+            el.onerror=()=>{pause.hidden=el.hidden=true;};
+            pause.onclick=()=>el.paused?el.play().catch(()=>el.onerror()):el.pause();
+            el.src=url;
+            try{await el.play();}catch(_){if(!el.error){pause.hidden=false;pause.textContent='เล่นวิดีโอ';}}
+          }else{el.src=url;el.hidden=false;}
+        }catch(_){/* retain the poster or school colours */}
+      };
+      media('LOGIN_POSTER_FILE_ID','poster410');media('LOGIN_LOGO_FILE_ID','logo410');media('LOGIN_FAVICON_FILE_ID','icon');
+      if(cfg.VIDEO_ENABLED)setTimeout(()=>{if(gate.isConnected)media('LOGIN_VIDEO_FILE_ID','video410');},400);
+    }).catch(()=>{if(gate.isConnected)$410('status410').textContent='โหลดการตั้งค่าไม่ได้ • ลองเข้าสู่ระบบอีกครั้ง';});
+  }
+
+  let sessionChannel_ = null;
+  let pendingSessionShare_ = null;
+  const hex410=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  const hash410=async s=>hex410(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
+  try{
+    sessionChannel_=new BroadcastChannel('wmk-410-'+boot410.webAppUrl);
+    sessionChannel_.onmessage=async({data:d})=>{
+      try{
+        if(d?.type==='request'&&state.token&&state.user&&/^[a-f0-9]{64}$/.test(d.id)){
+          const token=state.token;
+          const ticket=await gasCall('shareSession410',token,d.id);
+          if(token===state.token)sessionChannel_.postMessage({type:'response',id:d.id,ticket});
+        }else if(d?.type==='response'&&pendingSessionShare_&&pendingSessionShare_.id===d.id){
+          pendingSessionShare_.finish(d.ticket);
+        }else if(d?.type==='logout'&&state.token&&d.id===await hash410(state.token))clearSession(false);
+      }catch(_){}
+    };
+  }catch(_){}
+  function publishSessionLogout_(){
+    if(sessionChannel_)hash410(state.token).then(id=>sessionChannel_.postMessage({type:'logout',id})).catch(()=>{});
+  }
+  async function requestSharedSession_(){
+    if(!sessionChannel_||!window.crypto?.subtle||boot410.configureIdentity)return '';
+    try{
+      const verifier=hex410(crypto.getRandomValues(new Uint8Array(32))), id=await hash410(verifier);
+      const ticket=await new Promise(resolve=>{
+        const finish=t=>{clearTimeout(timer);pendingSessionShare_=null;resolve(t);};
+        const timer=setTimeout(()=>finish(''),4000);
+        pendingSessionShare_={id,finish};sessionChannel_.postMessage({type:'request',id});
+      });
+      return ticket?await gasCall('redeemSession410',ticket,verifier):'';
+    }catch(_){return '';}
+  }
+  let bootstrapPromise_ = null;
+  async function bootstrap() {
+    if (bootstrapPromise_) return bootstrapPromise_;
+    bootstrapPromise_ = (async () => {
+      if (!state.token) {
+        renderLogin();
+        const shared = await requestSharedSession_();
+        if (!shared || state.token || !document.getElementById('login-form') || document.getElementById('login-form').hasAttribute('aria-busy')) return;
+        state.token = shared;
+      }
+
+      // 4.0.0: ตัด getSessionInfo รอบแรกออก
+      // getDashboardDocuments ตรวจ session และคืน user อยู่แล้ว จึงลด network round-trip 1 ครั้ง
+      loading('กำลังเปิดระบบ...');
+      try {
+        await loadDashboard();
+        storeToken410(state.token);
+        Swal.close();
+      } catch (error) {
+        Swal.close();
+        const msg = error && error.message ? error.message : String(error || '');
+        if (/เซสชันหมดอายุ|เข้าสู่ระบบใหม่|ไม่พบผู้ใช้|ถูกปิดใช้งาน/i.test(msg)) {
+          clearSession();
+          return;
+        }
+        window.OFFICIAL_DOC_BOOT_ERROR = msg || 'ไม่สามารถโหลดข้อมูลระบบได้';
+        throw error;
+      }
+    })();
+    try {
+      return await bootstrapPromise_;
+    } finally {
+      bootstrapPromise_ = null;
+    }
+  }
+
+  // WMK V10.16: polling is best-effort; browsers may suspend timers for hidden tabs.
+  const WMK_SYNC_INTERVAL_MS = 4000;
+  let backoff410=0, nextPoll410=0;
+  let dashboardRequest_ = null;
+  let remoteRefreshTimer_ = null;
+  let lastRemoteRefresh_ = 0;
+  let changeChannel_;
+  const signalName_ = 'wmk-saraban-changed-v406';
+  function receiveDashboardSignal_() {
+    if (!state.token || !state.user) return;
+    invalidateQuickFiles_();
+    if (document.hidden || !navigator.onLine) return;
+    if (remoteRefreshTimer_) return;
+    // Coalesce a burst, but schedule one trailing read when a newer change arrives.
+    const delay = Math.max(450, lastRemoteRefresh_ + 3000 - Date.now());
+    remoteRefreshTimer_ = setTimeout(() => {
+      remoteRefreshTimer_ = null;
+      if (!document.hidden && navigator.onLine) {
+        lastRemoteRefresh_ = Date.now();
+        syncDashboardSilently_(true, true);
+      }
+    }, delay);
+  }
+  try {
+    changeChannel_ = new BroadcastChannel(signalName_);
+    changeChannel_.onmessage = receiveDashboardSignal_;
+  } catch (_) { /* Storage events work in older browsers. */ }
+  window.addEventListener('storage', event => {
+    if (event.key === signalName_ && event.newValue) receiveDashboardSignal_();
+  });
+  function notifyDashboardChange_() {
+    invalidateQuickFiles_();
+    try {
+      if (changeChannel_) changeChannel_.postMessage(1);
+      else localStorage.setItem(signalName_, String(Date.now()));
+    } catch (_) { /* Keep polling when storage is unavailable. */ }
+  }
+
+  // One reader per session. A write while reading needs a fresh snapshot,
+  // whereas simultaneous timer/focus events can share the existing request.
+  function requestDashboard_(silent, afterWrite) {
+    const token = state.token;
+    if (remoteRefreshTimer_ && (!dashboardRequest_ || afterWrite)) {
+      clearTimeout(remoteRefreshTimer_);
+      remoteRefreshTimer_ = null;
+    }
+    if (dashboardRequest_?.token === token) {
+      if (afterWrite){dashboardRequest_.dirty=true;dashboardRequest_.forceFull=true;}
+      if (!silent) dashboardRequest_.silent = false;
+      return dashboardRequest_.promise;
+    }
+    const job = { token, silent, dirty: false };
+    dashboardRequest_ = job;
+    job.promise = (async () => {
+      do {
+        job.dirty = false;
+        let result;
+        try {
+          const known=job.silent&&!afterWrite&&!job.forceFull&&state.revision&&(state.tab==='telegram'||!deferredPaint406_||document.querySelector('.modal-backdrop,.office410,.settings-backdrop,#workspace-view,.swal2-container,.quick-pdf-viewer'))?state.revision:'';
+          const start=performance.now();
+          [result]=await Promise.all([gasCall('getDashboardDocuments', token,known),workspaceModules410()]);
+          if(!result.unchanged)metric410('dashboard.response',start);
+        }
+        catch (error) {
+          if (job !== dashboardRequest_ || token !== state.token) return;
+          if (job.dirty) continue;
+          throw error;
+        }
+        if (job !== dashboardRequest_ || token !== state.token) return;
+        if (!job.dirty) {
+          if(result.unchanged){
+            dashboardLastSyncAt_=Date.now();
+            updateDashboardSyncIndicator_('● ตรวจสอบแล้ว '+new Date().toLocaleTimeString('th-TH'));
+          } else {
+            state.revision=result.revision;
+            applyDashboardResponse_(result,job.silent);
+            if(document.querySelector('#out410')) window.refreshOut410?.();
+          }
+        }
+      } while (job.dirty);
+    })().finally(() => {
+      if (dashboardRequest_ === job) dashboardRequest_ = null;
+    });
+    return job.promise;
+  }
+  let dashboardLastSyncAt_ = 0;
+  let dashboardSyncTimer_ = null;
+  let dashboardDataSignature_ = '';
+
+  function dashboardSignature_(result) {
+    // Compare changes without creating another storage copy of confidential records.
+    return JSON.stringify([
+      result.user || null, result.actionDocs || [], result.inboxDocs || [],
+      result.acknowledgedDocs || [], result.completedDocs || [], result.allDocs || []
+    ]);
+  }
+
+  function updateDashboardSyncIndicator_(message, offline = false) {
+    const node = document.getElementById('wmk-sync-indicator');
+    if (!node) return;
+    node.textContent = message;
+    node.classList.toggle('wmk-sync-offline', offline);
+  }
+
+  let deferredPaint406_ = false;
+  function resumeDashboard406_() {
+    if (!deferredPaint406_ || !state.user || state.tab === 'telegram') return;
+    if (document.querySelector('#workspace-view, .swal2-container, .modal-backdrop, .settings-backdrop, .office410, .quick-pdf-viewer')) return;
+    const query = document.getElementById('search-input')?.value || '';
+    const filter = document.getElementById('doc-filter')?.value || 'all';
+    deferredPaint406_ = false;
+    renderDashboard();
+    document.getElementById('search-input').value = query;
+    document.getElementById('doc-filter').value = filter;
+    renderDocumentRows();
+  }
+  function applyDashboardResponse_(result, preserveControls = false) {
+    // A fresh session or changed role must not reuse another user's file cache.
+    if (result.user && (state.user?.userId !== result.user.userId || state.user?.role !== result.user.role)) {
+      invalidateQuickFiles_();
+    }
+    const nextSignature = dashboardSignature_(result);
+    const changed = nextSignature !== dashboardDataSignature_ || !state.user;
+    dashboardDataSignature_ = nextSignature;
+    const oldQuery = preserveControls ? document.getElementById('search-input')?.value || '' : '';
+    const oldFilter = preserveControls ? document.getElementById('doc-filter')?.value || 'all' : 'all';
+    state.actionDocs = result.actionDocs || [];
+    state.inboxDocs = result.inboxDocs || [];
+    state.acknowledgedDocs = result.acknowledgedDocs || [];
+    state.completedDocs = result.completedDocs || [];
+    state.allDocs = result.allDocs || [];
+    indexDocuments_([state.actionDocs, state.inboxDocs, state.acknowledgedDocs, state.completedDocs, state.allDocs]);
+    state.user = result.user || state.user;
+    if (state.user) {
+      if (!state.displaySettings) applyDisplaySettings(loadDisplaySettings(state.user.username));
+      if (isDocumentMaintenanceAdmin() && ['action','inbox'].includes(state.tab)) state.tab = 'all';
+      if (!isClericalUser() && state.tab === 'telegram') state.tab = '';
+      if (!state.tab || (normalizedRoleKey() === 'ครู' && state.tab === 'action')) state.tab = normalizedRoleKey() === 'ครู' ? 'inbox' : (isDocumentMaintenanceAdmin() ? 'all' : 'action');
+    }
+    dashboardLastSyncAt_ = Date.now();
+    if (changed || !preserveControls) {
+      // Do not replace open editor/modals or typed form fields during silent refresh.
+      const overlayOpen = state.tab === 'telegram' || !!document.querySelector('#workspace-view, .swal2-container, .modal-backdrop, .settings-backdrop, .office410, .quick-pdf-viewer');
+      deferredPaint406_ = preserveControls && overlayOpen;
+      if (deferredPaint406_) dashboardDataSignature_ = '';
+      if (!preserveControls || (!overlayOpen && document.getElementById('document-tbody'))) {
+        releaseLogin410();
+        renderDashboard();
+        if (preserveControls) {
+          const search = document.getElementById('search-input');
+          const filter = document.getElementById('doc-filter');
+          if (search) search.value = oldQuery;
+          if (filter) filter.value = oldFilter;
+          renderDocumentRows();
+        }
+      }
+    }
+    updateDashboardSyncIndicator_('● อัปเดตล่าสุด ' + new Date(dashboardLastSyncAt_).toLocaleTimeString('th-TH', {hour:'2-digit',minute:'2-digit'}));
+    return changed;
+  }
+
+  async function syncDashboardSilently_(force = false, afterWrite = false) {
+    if (!state.token || !state.user || !navigator.onLine) {
+      if (!navigator.onLine) updateDashboardSyncIndicator_('ออฟไลน์ • แสดงข้อมูลล่าสุดที่โหลดไว้', true);
+      return;
+    }
+    if (!force && (document.hidden || Date.now()<nextPoll410 || dashboardRequest_))return;
+    const token = state.token;
+    updateDashboardSyncIndicator_('◌ กำลังตรวจข้อมูลใหม่…');
+    try { await requestDashboard_(true, afterWrite);backoff410=nextPoll410=0; }
+    catch (error) {
+      if (state.token !== token) return;
+      backoff410=Math.min(60000,backoff410*2||8000);nextPoll410=Date.now()+backoff410;
+      updateDashboardSyncIndicator_('เชื่อมต่อไม่สำเร็จ • ใช้ข้อมูลเดิม', true);
+      if (/เซสชันหมดอายุ|เข้าสู่ระบบใหม่|ถูกปิดใช้งาน/i.test(String(error.message || ''))) clearSession();
+    }
+  }
+
+  function startDashboardSync_() {
+    if (dashboardSyncTimer_) return;
+    dashboardSyncTimer_ = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine) syncDashboardSilently_();
+    }, WMK_SYNC_INTERVAL_MS);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.user) syncDashboardSilently_(true);
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && state.user) syncDashboardSilently_(true);
+  });
+  window.addEventListener('online', () => { if (state.user) { syncDashboardSilently_(true); refreshWmkPaperStats_(true); } });
+  window.addEventListener('offline', () => updateDashboardSyncIndicator_('ออฟไลน์ • แสดงข้อมูลล่าสุดที่โหลดไว้', true));
+
+  async function loadDashboard(afterWrite = false) {
+    const token = state.token;
+    if (afterWrite) notifyDashboardChange_();
+    await requestDashboard_(false, afterWrite);
+    if (!token || state.token !== token) return;
+    maybeOpenDeepLinkedDocument_();
+    startDashboardSync_();
+    if (!state.appSettings && (isClericalUser()||isSystemDocumentAdmin())) {
+      gasCall('getApplicationSettings', token,true)
+        .then(settings => { if (token === state.token && !state.appSettings) state.appSettings = settings || state.appSettings; })
+        .catch(() => {});
+    }
+  }
+
+  function maybeOpenDeepLinkedDocument_() {
+    if (state.deepLinkHandled || !state.pendingDocId || !state.user) return;
+    const docId = state.pendingDocId;
+    state.deepLinkHandled = true;
+    state.pendingDocId = '';
+    window.setTimeout(() => {
+      const doc = findDoc(docId);
+      if (doc) {
+        const isActionDoc = (state.actionDocs || []).some((item) => item.docId === docId);
+        if (isActionDoc) openWorkspace(docId, false);
+        else openQuickDocumentViewer(docId);
+      } else {
+        Swal.fire('ไม่พบเอกสาร', 'เอกสารจากการแจ้งเตือนอาจถูกย้ายสถานะ หรือบัญชีนี้ไม่ได้เป็นผู้รับ กรุณาค้นหาจากเลขรับ', 'info');
+      }
+    }, 120);
+  }
+
+  function updateWmkClock_() {
+    const node = document.getElementById('wmk-clock');
+    if (node) node.textContent = new Intl.DateTimeFormat('th-TH', {timeZone:'Asia/Bangkok', dateStyle:'full', timeStyle:'short'}).format(new Date());
+  }
+  setInterval(updateWmkClock_, 30000);
+
+  // Paper statistics are prepared server-side in small batches, never by blocking the dashboard.
+  let wmkPaperSummary_ = null;
+  let wmkPaperLastPoll_ = 0;
+  let wmkPaperLoading_ = false;
+  async function refreshWmkPaperStats_(force = false) {
+    const counter = document.getElementById('wmk-paper-count');
+    if (!state.token || !state.user || wmkPaperLoading_) return;
+    if (!force && Date.now() - wmkPaperLastPoll_ < 60000) {
+      if (counter && wmkPaperSummary_) counter.textContent = wmkPaperSummary_.complete ?
+        `${wmkPaperSummary_.totalPages.toLocaleString('th-TH')} หน้า` : `ตรวจแล้ว ${wmkPaperSummary_.scannedFiles}/${wmkPaperSummary_.totalFiles}`;
+      return;
+    }
+    wmkPaperLoading_ = true;
+    wmkPaperLastPoll_ = Date.now();
+    if (counter) counter.textContent = 'กำลังตรวจข้อมูล';
+    try {
+      wmkPaperSummary_ = await gasCall('wmkGetPaperStats', state.token);
+      if (counter && counter.isConnected) counter.textContent = wmkPaperSummary_.complete ?
+        `${wmkPaperSummary_.totalPages.toLocaleString('th-TH')} หน้า` : `ตรวจแล้ว ${wmkPaperSummary_.scannedFiles}/${wmkPaperSummary_.totalFiles}`;
+    } catch (error) {
+      if (counter && counter.isConnected) counter.textContent = 'ยังไม่มีสถิติ';
+      console.warn('[WMK] paper summary:', error);
+    } finally { wmkPaperLoading_ = false; }
+  }
+  function openWmkPaperStats_() {
+    const info = wmkPaperSummary_;
+    if (!info) {
+      Swal.fire('กำลังตรวจข้อมูล', 'ยังไม่พบสถิติ กรุณาลองใหม่ภายหลัง', 'info');
+      refreshWmkPaperStats_(true);
+      return;
+    }
+    const pct = info.totalFiles ? Math.round(info.scannedFiles / info.totalFiles * 100) : 100;
+    Swal.fire({
+      title: '🌿 สถิติ PDF ทั้งระบบ',
+      html: `<div class="wmk-paper-detail">
+        <strong>${info.totalPages.toLocaleString('th-TH')} หน้า</strong>
+        <p>ตรวจแล้ว ${info.scannedFiles.toLocaleString('th-TH')} / ${info.totalFiles.toLocaleString('th-TH')} ไฟล์ (${pct}%)</p>
+        <div class="wmk-paper-progress"><span style="width:${pct}%"></span></div>
+        <p>PDF.js ยืนยันแล้ว ${info.exactFiles.toLocaleString('th-TH')} ไฟล์ · ประเมินจากโครงสร้าง PDF ${info.estimatedFiles.toLocaleString('th-TH')} ไฟล์</p>
+        <p>ไฟล์ที่ยังระบุจำนวนหน้าไม่ได้ ${info.unknownFiles.toLocaleString('th-TH')} ไฟล์</p>
+        <p>ลดการใช้กระดาษโดยประมาณ ${info.totalPages.toLocaleString('th-TH')} แผ่น หากเอกสารที่นับได้ทดแทนการพิมพ์ 1 ชุด</p>
+        <small>เป็นค่าประมาณตามจำนวนหน้าที่ตรวจพบ ไม่ใช่การวัดการพิมพ์จริง และอาจยังไม่ครอบคลุมไฟล์ที่ไม่รองรับ</small></div>`,
+      confirmButtonText: 'ปิด', showDenyButton: isClericalUser() || isDocumentMaintenanceAdmin(),
+      denyButtonText: 'ซิงก์ข้อมูล',
+    }).then((r) => { if (r.isDenied) gasCall('wmkStartPaperSync',state.token,true).then(()=>refreshWmkPaperStats_(true)).catch(showError); });
+  }
+;window.__WMK_MODULE_READY__ = window.__WMK_MODULE_READY__ || Object.create(null); window.__WMK_MODULE_READY__.auth = true;
