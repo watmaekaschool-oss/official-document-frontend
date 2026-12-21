@@ -494,25 +494,6 @@
 
 
   // Common document controls. Only the reader can rotate the view.
-  function icon411(key){
-    const paths={
-      back:'M20 12H4m7-7-7 7 7 7',down:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
-      print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
-      nav:'M3 4h18v16H3zM9 4v16M6 8h.1M6 12h.1',prev:'m15 6-6 6 6 6',next:'m9 6 6 6-6 6',
-      plus:'M5 12h14M12 5v14',minus:'M5 12h14',width:'M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3',
-      fit:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M9 7h6v10H9z',
-      turn:'M20 10a8 8 0 1 1-2-4l2 2m0-6v6h-6',
-      eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-      send:'M3 10 21 3l-7 18-3-8-8-3Zm8 3L21 3',close:'M6 6l12 12M18 6 6 18',
-      people:'M14 20v-2a5 4 0 0 0-5-4H7a5 4 0 0 0-5 4v2M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 3q5 0 5 6',
-      person:'M14 20v-2a5 4 0 0 0-5-4H7a5 4 0 0 0-5 4v2M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M15 11l2 2 5-5',
-      circle:'M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5M21 14a9 9 0 0 1-15 5l-3-3m0 5v-5h5',
-      news:'M3 9h5l12-5v16L8 15H3zM8 9v6l2 6H6l-2-6',archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
-      pin:'M4 4h16v16H4zM8 8h8v4H8zM8 16h5',pen:'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4',
-      file:'M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5'
-    };
-    return `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
-  }
   function button411(id,icon,name,label='',style=''){
     return `<button type="button" id="${id}" class="b411 ${style}" title="${name}" aria-label="${name}">${icon411(icon)}${label?'<span>'+label+'</span>':''}</button>`;
   }

@@ -849,22 +849,6 @@
     overlay.querySelector('#download-progress-text').textContent = text;
   }
 
-  function buildDocumentDownloadFileName(doc) {
-    const receiveNumber = String(doc?.recvNo || 'ไม่ทราบเลขรับ')
-      .trim()
-      .replace(/[\\/]+/g, '-')
-      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
-      .replace(/\s+/g, ' ')
-      .slice(0, 40) || 'ไม่ทราบเลขรับ';
-    const subject = String(doc?.subject || 'ไม่มีชื่อเรื่อง')
-      .trim()
-      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .replace(/[. ]+$/g, '')
-      .slice(0, 120) || 'ไม่มีชื่อเรื่อง';
-    return `${receiveNumber} (${subject}).pdf`;
-  }
-
   function uniqueFileName(zip, name) {
     const safe = String(name || 'document.pdf').replace(/[\\/:*?"<>|]/g, '_');
     if (!zip.file(safe)) return safe;
@@ -876,44 +860,4 @@
     return `${base}-${index}${ext}`;
   }
 
-  function base64ToUint8Array(base64) {
-    const started=performance.now();
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    metric410("base64.decode",started);return bytes;
-  }
-
-  function downloadBase64(base64, name, mimeType) {
-    const bytes = base64ToUint8Array(base64);
-    downloadBlob(new Blob([bytes], { type: mimeType || 'application/octet-stream' }), name);
-  }
-
-  function previewOrDownloadFile(file, previewWindow) {
-    const mimeType = String(file?.mimeType || '').toLowerCase();
-    if (mimeType === 'application/pdf' || /\.pdf$/i.test(file?.name || '')) {
-      const bytes = base64ToUint8Array(file.base64);
-      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-      if (previewWindow && !previewWindow.closed) {
-        previewWindow.location.replace(url);
-      } else {
-        window.open(url, '_blank', 'noopener,noreferrer');
-      }
-      window.setTimeout(() => URL.revokeObjectURL(url), 120000);
-      return;
-    }
-    if (previewWindow && !previewWindow.closed) previewWindow.close();
-    downloadBase64(file.base64, file.name, file.mimeType);
-  }
-
-  function downloadBlob(blob, name) {
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = name || 'download';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
 ;window.__WMK_MODULE_READY__ = window.__WMK_MODULE_READY__ || Object.create(null); window.__WMK_MODULE_READY__.settings = true;

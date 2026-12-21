@@ -1501,46 +1501,6 @@
   }
 
 
-  function openExternal(url) {
-    if (!url) {
-      Swal.fire('ไม่พบลิงก์', 'ระบบยังไม่มีลิงก์สำหรับรายการนี้', 'warning');
-      return;
-    }
-    window.open(url, '_blank', 'noopener,noreferrer');
-  }
-
-  async function copyTextToClipboard(text, successMessage) {
-    const value = String(text || '').trim();
-    if (!value) {
-      Swal.fire('ไม่พบข้อมูล', 'ยังไม่มีข้อความหรือลิงก์ให้คัดลอก', 'warning');
-      return false;
-    }
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(value);
-      } else {
-        const area = document.createElement('textarea');
-        area.value = value;
-        area.setAttribute('readonly', '');
-        area.style.position = 'fixed';
-        area.style.opacity = '0';
-        document.body.appendChild(area);
-        area.select();
-        document.execCommand('copy');
-        area.remove();
-      }
-      Swal.fire('คัดลอกแล้ว', successMessage || 'คัดลอกเรียบร้อยแล้ว', 'success');
-      return true;
-    } catch (error) {
-      Swal.fire({
-        title: 'คัดลอกไม่สำเร็จ',
-        html: `<p>แตะค้างที่ลิงก์ด้านล่างแล้วเลือกคัดลอก</p><div class="mobile-url-box">${escapeHtml(value)}</div>`,
-        icon: 'warning',
-      });
-      return false;
-    }
-  }
-
   function openMobileAccessHelp() {
     const webAppUrl = String(window.APP_BOOTSTRAP?.webAppUrl || state.appSettings?.admin?.system?.webAppUrl || '').trim();
     Swal.fire({

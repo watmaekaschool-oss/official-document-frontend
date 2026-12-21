@@ -354,4 +354,122 @@
     }
     return '';
   }
+  // Shared by the initial dashboard and on-demand workspaces. No feature imports at boot.
+  function icon411(key){
+    const paths={
+      back:'M20 12H4m7-7-7 7 7 7',down:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+      print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
+      nav:'M3 4h18v16H3zM9 4v16M6 8h.1M6 12h.1',prev:'m15 6-6 6 6 6',next:'m9 6 6 6-6 6',
+      plus:'M5 12h14M12 5v14',minus:'M5 12h14',width:'M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3',
+      fit:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M9 7h6v10H9z',
+      turn:'M20 10a8 8 0 1 1-2-4l2 2m0-6v6h-6',
+      eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+      send:'M3 10 21 3l-7 18-3-8-8-3Zm8 3L21 3',close:'M6 6l12 12M18 6 6 18',
+      people:'M14 20v-2a5 4 0 0 0-5-4H7a5 4 0 0 0-5 4v2M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 3q5 0 5 6',
+      person:'M14 20v-2a5 4 0 0 0-5-4H7a5 4 0 0 0-5 4v2M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M15 11l2 2 5-5',
+      circle:'M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5M21 14a9 9 0 0 1-15 5l-3-3m0 5v-5h5',
+      news:'M3 9h5l12-5v16L8 15H3zM8 9v6l2 6H6l-2-6',archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+      pin:'M4 4h16v16H4zM8 8h8v4H8zM8 16h5',pen:'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4',
+      file:'M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5'
+    };
+    return `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+  }
+
+  function buildDocumentDownloadFileName(doc) {
+    const receiveNumber = String(doc?.recvNo || 'ไม่ทราบเลขรับ')
+      .trim()
+      .replace(/[\\/]+/g, '-')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+      .replace(/\s+/g, ' ')
+      .slice(0, 40) || 'ไม่ทราบเลขรับ';
+    const subject = String(doc?.subject || 'ไม่มีชื่อเรื่อง')
+      .trim()
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/[. ]+$/g, '')
+      .slice(0, 120) || 'ไม่มีชื่อเรื่อง';
+    return `${receiveNumber} (${subject}).pdf`;
+  }
+
+  function base64ToUint8Array(base64) {
+    const started=performance.now();
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    metric410("base64.decode",started);return bytes;
+  }
+
+  function downloadBase64(base64, name, mimeType) {
+    const bytes = base64ToUint8Array(base64);
+    downloadBlob(new Blob([bytes], { type: mimeType || 'application/octet-stream' }), name);
+  }
+
+  function previewOrDownloadFile(file, previewWindow) {
+    const mimeType = String(file?.mimeType || '').toLowerCase();
+    if (mimeType === 'application/pdf' || /\.pdf$/i.test(file?.name || '')) {
+      const bytes = base64ToUint8Array(file.base64);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      if (previewWindow && !previewWindow.closed) {
+        previewWindow.location.replace(url);
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+      return;
+    }
+    if (previewWindow && !previewWindow.closed) previewWindow.close();
+    downloadBase64(file.base64, file.name, file.mimeType);
+  }
+
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name || 'download';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function openExternal(url) {
+    if (!url) {
+      Swal.fire('ไม่พบลิงก์', 'ระบบยังไม่มีลิงก์สำหรับรายการนี้', 'warning');
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  async function copyTextToClipboard(text, successMessage) {
+    const value = String(text || '').trim();
+    if (!value) {
+      Swal.fire('ไม่พบข้อมูล', 'ยังไม่มีข้อความหรือลิงก์ให้คัดลอก', 'warning');
+      return false;
+    }
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = value;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        area.remove();
+      }
+      Swal.fire('คัดลอกแล้ว', successMessage || 'คัดลอกเรียบร้อยแล้ว', 'success');
+      return true;
+    } catch (error) {
+      Swal.fire({
+        title: 'คัดลอกไม่สำเร็จ',
+        html: `<p>แตะค้างที่ลิงก์ด้านล่างแล้วเลือกคัดลอก</p><div class="mobile-url-box">${escapeHtml(value)}</div>`,
+        icon: 'warning',
+      });
+      return false;
+    }
+  }
+
 ;window.__WMK_MODULE_READY__ = window.__WMK_MODULE_READY__ || Object.create(null); window.__WMK_MODULE_READY__.core = true;

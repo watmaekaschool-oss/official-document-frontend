@@ -107,6 +107,9 @@
   const moduleAllowlist410=new Set(['dashboard','acknowledgement','office','documents','notifications','pdf-editor','settings']);
   function workspaceModules410(names){
     const requested=Array.isArray(names)?[...new Set(names)]:['dashboard','acknowledgement','office'];
+    // The editor shares the reader's toolbar, page renderer and thumbnails.
+    // Load both in parallel on demand and await both before opening the editor.
+    if(requested.includes('pdf-editor')&&!requested.includes('notifications'))requested.unshift('notifications');
     return Promise.all(requested.map(name=>{
       if(!moduleAllowlist410.has(name))return Promise.reject(Error('ไม่อนุญาตให้โหลดโมดูล '+name));
       if(window.__WMK_MODULE_READY__?.[name])return Promise.resolve();
