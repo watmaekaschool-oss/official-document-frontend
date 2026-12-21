@@ -63,6 +63,7 @@
     if (document.getElementById('workspace-view')) closeWorkspace();
     deferredPaint406_ = false;
     window.resetAcknowledgements_?.();
+    state.desk450=null;state.calendarFilter=null;state.documentPage=1;
     window.Swal?.close();
     document.querySelectorAll('.modal-backdrop,.settings-backdrop,.wmk-worklinks-overlay,.stamp-tool-backdrop,.handwriting-backdrop,.office410').forEach(el=>el.remove());
     state.adminUsers=[];state.allUsers=[];state.revision='';state.handwritingHistory=[];state.handwritingDataUrl='';state.handwritingTarget=null;
@@ -128,7 +129,7 @@
       </section>
       <section class="access410" id="login-form">
         <time id="time410"></time><div>
-        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.1.0</span>
+        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.5.0</span>
         <h2 id="system410">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
         <p id="intro410">เลือกชื่อของคุณเพื่อเปิดหน้าทำงาน</p>
         <p id="notice410" hidden></p>
@@ -392,7 +393,7 @@
         try {
           const known=job.silent&&!afterWrite&&!job.forceFull&&state.revision&&(state.tab==='telegram'||!deferredPaint406_||document.querySelector('.modal-backdrop,.office410,.settings-backdrop,#workspace-view,.swal2-container,.quick-pdf-viewer'))?state.revision:'';
           const start=performance.now();
-          [result]=await Promise.all([gasCall('getDashboardDocuments', token,known),workspaceModules410()]);
+          [result]=await Promise.all([gasCall('getDashboardDocuments', token,known,'wmk450'),workspaceModules410()]);
           if(!result.unchanged)metric410('dashboard.response',start);
         }
         catch (error) {
@@ -422,6 +423,7 @@
   let dashboardDataSignature_ = '';
 
   function dashboardSignature_(result) {
+    if(result.buckets450)return JSON.stringify([result.user,result.allDocs,result.buckets450]);
     // Compare changes without creating another storage copy of confidential records.
     return JSON.stringify([
       result.user || null, result.actionDocs || [], result.inboxDocs || [],
@@ -432,7 +434,7 @@
   function updateDashboardSyncIndicator_(message, offline = false) {
     const node = document.getElementById('wmk-sync-indicator');
     if (!node) return;
-    node.textContent = message;
+    node.textContent = message.replace(/^[●◌] +/,'');
     node.classList.toggle('wmk-sync-offline', offline);
   }
 
@@ -452,6 +454,12 @@
     // A fresh session or changed role must not reuse another user's file cache.
     if (result.user && (state.user?.userId !== result.user.userId || state.user?.role !== result.user.role)) {
       invalidateQuickFiles_();
+    }
+    if(result.buckets450){
+      const all=new Map(result.allDocs.map(d=>[d.docId,d]));
+      for(const name of ['actionDocs','inboxDocs','acknowledgedDocs','completedDocs']){
+        result[name]=(result.buckets450[name]||[]).map(id=>all.get(id)).filter(Boolean);
+      }
     }
     const nextSignature = dashboardSignature_(result);
     const changed = nextSignature !== dashboardDataSignature_ || !state.user;
@@ -479,6 +487,10 @@
       if (deferredPaint406_) dashboardDataSignature_ = '';
       if (!preserveControls || (!overlayOpen && document.getElementById('document-tbody'))) {
         releaseLogin410();
+        if(preserveControls&&window.repaintDesk450?.()) {
+          updateDashboardSyncIndicator_('อัปเดตล่าสุด '+new Date().toLocaleTimeString('th-TH'));
+          return changed;
+        }
         renderDashboard();
         if (preserveControls) {
           const search = document.getElementById('search-input');
@@ -578,7 +590,9 @@
     wmkPaperLastPoll_ = Date.now();
     if (counter) counter.textContent = 'กำลังตรวจข้อมูล';
     try {
-      wmkPaperSummary_ = await gasCall('wmkGetPaperStats', state.token);
+      const summary = await gasCall('wmkGetPaperStats', state.token);
+      if(summary?.totalFiles==null||summary.scannedFiles==null||summary.totalPages==null)throw Error('ยังไม่มีสถิติ');
+      wmkPaperSummary_ = summary;
       if (counter && counter.isConnected) counter.textContent = wmkPaperSummary_.complete ?
         `${wmkPaperSummary_.totalPages.toLocaleString('th-TH')} หน้า` : `ตรวจแล้ว ${wmkPaperSummary_.scannedFiles}/${wmkPaperSummary_.totalFiles}`;
     } catch (error) {

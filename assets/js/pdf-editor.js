@@ -271,6 +271,7 @@
     const ipadButton = document.getElementById('ipad-handwriting');
     if (ipadButton) ipadButton.onclick = () => openHandwritingPad();
     const saveButton = document.getElementById('save-stamp');
+    if(canStamp&&!showDispatch)tools450(workspace);
     if (saveButton) saveButton.onclick = ()=>busy411(workspace,saveAndStamp);
     if (showDispatch) initializeDispatch();
   }
@@ -527,6 +528,7 @@
   function selectStamp(stamp) {
     document.querySelectorAll('.draggable-stamp').forEach((item) => item.classList.toggle('selected', item === stamp));
     state.selectedStamp = stamp;
+    if(stamp&&$410('stampPick450'))$410('stampPick450').value=stamp.id;
     if (stamp) updateStampPageTarget(stamp);
     else getPdfPageElements().forEach((item) => item.classList.remove('stamp-target-page'));
   }
@@ -999,9 +1001,75 @@
     }
   }
 
+
+  function destination450(){
+    const role=state.currentPermissions.actingRole||state.currentPermissions.role;
+    const mode=state.currentDoc.operationMode;
+    if(state.currentPermissions.adminEditOnly)return 'บันทึกโดยคงคิวเดิม';
+    if(role==='ธุรการ')return mode==='ผู้อำนวยการดำเนินงาน'?'ผู้อำนวยการ':mode==='รักษาการ'?'รองผู้อำนวยการรักษาการ':'รองผู้อำนวยการ';
+    return role==='รองผู้อำนวยการ'&&mode!=='รักษาการ'?'ผู้อำนวยการ':'ธุรการจ่ายหนังสือ';
+  }
+  function tools450(ws){
+    const box=ws.querySelector('.stamp411');
+    const text=ws.querySelector('.draggable-stamp textarea');
+    if(!text||!box)return;
+    const stamp=text.closest('.draggable-stamp');
+    const act=state.currentPermissions.actingRole||state.currentPermissions.role;
+    const title=act==='ธุรการ'?'บันทึกเสนอ':act==='ผู้อำนวยการ'?'ข้อสั่งการ':'บันทึกความเห็น';
+    if($410('stamp-clerk-1')){
+      const select=document.createElement('select');select.setAttribute('aria-label','เลือกตรา');
+      select.add(new Option('ตรารับ','stamp-clerk-1'));select.add(new Option('บันทึกเสนอ',stamp.id));
+      select.onchange=()=>{selectStamp($410(select.value));$410('locate411').click()};
+      box.prepend(select);select.id='stampPick450';
+    }
+    const button=document.createElement('button');button.className='b411 compose450';button.innerHTML=icon411('pen')+title;
+    box.prepend(button);
+    button.onclick=async()=>{
+      if(text.classList.contains('hide'))return openHandwritingPad();
+      selectStamp(stamp);
+      const choices=[...stamp.querySelectorAll('input[type="checkbox"],input[type="radio"]')];
+      const phrases=act==='ธุรการ'?['เพื่อโปรดทราบ','เพื่อโปรดพิจารณา','เพื่อโปรดพิจารณาสั่งการ']:['ทราบ','มอบผู้เกี่ยวข้องดำเนินการ','แจ้งคณะครูเพื่อทราบ','ดำเนินการตามเสนอ'];
+      const result=await Swal.fire({title,showCancelButton:true,confirmButtonColor:'#c41739',confirmButtonText:'วางบนเอกสาร',cancelButtonText:'กลับ',focusConfirm:false,
+        html:`<div id="compose450"><p>ขั้นตอนถัดไป · ${escapeHtml(destination450())}</p>
+          <div>${choices.map((el,i)=>`<label><input data-idx="${i}" type="${el.type}" name="mirror450" ${el.checked?'checked':''}>${escapeHtml(el.dataset.meta||el.value)}</label>`).join('')}</div>
+          <textarea placeholder="${title}" rows="5" aria-label="${title}">${escapeHtml(text.value)}</textarea>
+          <div>${phrases.map(s=>`<button type="button">${s}</button>`).join('')}</div>
+          <small>ตรวจข้อความบนตราอีกครั้งก่อนบันทึก</small></div>`,
+        didOpen:()=>{
+          const host=$410('compose450'),field=host.querySelector('textarea');
+          host.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+            field.setRangeText(b.textContent,field.selectionStart,field.selectionEnd,'end');field.focus();
+          });
+        },
+        preConfirm:()=>({message:$410('compose450').querySelector('textarea').value,checked:[...$410('compose450').querySelectorAll('input')].map(el=>el.checked)})
+      });
+      if(!result.isConfirmed||!stamp.isConnected)return;
+      text.value=result.value.message;text.dispatchEvent(new Event('input',{bubbles:true}));
+      choices.forEach((el,i)=>{el.checked=result.value.checked[i];el.dispatchEvent(new Event('change',{bubbles:true}))});
+      refreshStampBounds(stamp);setStampScale(stamp,+stamp.dataset.scale);snapStampIntoPage(stamp,false);
+      selectStamp(stamp);stamp.scrollIntoView({block:'center',inline:'nearest'});
+    };
+  }
+  async function approveStamp450(admin){
+    const doc=state.currentDoc,meta=collectStampMeta();
+    const clipped=[...document.querySelectorAll('.draggable-stamp textarea:not(.hide)')].some(t=>t.value&&t.scrollHeight>t.clientHeight+2);
+    const result=await Swal.fire({
+      title:admin?'ตรวจการแก้ไขตรา':'ตรวจสอบก่อนส่งต่อ',
+      html:`<div class="review411"><b>${escapeHtml(doc.recvNo)}</b><div>${escapeHtml(doc.subject)}</div>
+        <p>ขั้นตอนถัดไป · ${escapeHtml(destination450())}</p>
+        <div>ตรา ${meta.placements.length} จุด · หน้า ${meta.placements.map(t=>t.page).join(' / ')}</div>
+        <div>${escapeHtml([...meta.options,meta.department].filter(Boolean).join(' · '))}</div>
+        <div style="white-space:pre-wrap">${escapeHtml(meta.handwriting?'มีข้อสั่งการลายมือ':meta.text)}</div>
+        ${clipped?'<b>ข้อความอาจเกินกรอบ โปรดตรวจดูตัวอย่างก่อนส่ง</b>':''}</div>`,
+      showCancelButton:true,focusCancel:true,confirmButtonColor:'#c41739',confirmButtonText:admin?'บันทึกการแก้ไข':'บันทึกและส่งต่อ',cancelButtonText:'กลับไปตรวจ'
+    });
+    return result.isConfirmed&&state.currentDoc===doc;
+  }
+
+
   async function saveAndStamp() {
-    const adminEditOnly = state.currentPermissions?.adminEditOnly === true;
-    if(!confirm(adminEditOnly?'ยืนยันบันทึก PDF โดยคงคิวเดิมหรือไม่':'ยืนยันบันทึกตราและส่งต่อเอกสารหรือไม่'))return;
+    const adminEditOnly=state.currentPermissions?.adminEditOnly===true;
+    if(!await approveStamp450(adminEditOnly))return;
     loading(adminEditOnly ? 'กำลังบันทึกการแก้ไขตรา...' : 'กำลังประทับตราทุกหน้าที่เลือกและส่งต่อ...');
     try {
       await window.wmkEnsureLibraries(['pdfLib', 'html2canvas']);

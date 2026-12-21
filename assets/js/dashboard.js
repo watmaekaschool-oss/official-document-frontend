@@ -1,172 +1,185 @@
-  function renderDashboard() {
-    const isTeacher = normalizedRoleKey() === 'ครู';
-    const isMaintenanceAdmin = isDocumentMaintenanceAdmin();
-    const actionLabel = isClericalUser() ? 'งานรอดำเนินการ'
-      : normalizedRoleKey() === 'รองผู้อำนวยการ' ? 'รอพิจารณา' : 'รอสั่งการ';
-    const acknowledgedLabel = isTeacher ? 'รับทราบแล้ว' : 'มีผู้รับทราบแล้ว';
-    root.innerHTML = `
-      <div class="app-shell wmk-app-shell">
-        <header class="topbar" role="banner">
-          <div class="wmk-topbar-inner">
-            <div class="brand-mark">
-              <img class="brand-logo" src="${SCHOOL_LOGO_URL}" alt="โลโก้โรงเรียนวัดแม่กะ">
-              <div class="brand-copy">
-                <div class="brand-title-main">ระบบสารบรรณ WMK</div>
-                <div class="brand-title-sub">โรงเรียนวัดแม่กะ</div>
-              </div>
-              <nav class="wmk-school-shortcuts" aria-label="เว็บแอปโรงเรียนวัดแม่กะ">
-                <a id="wmk-portal-btn" class="wmk-school-shortcut wmk-school-shortcut-portal" href="https://wmk-portal.vercel.app/" target="_blank" rel="noopener noreferrer" aria-label="เปิด WMK Portal ในแท็บใหม่" title="เปิด WMK Portal ในแท็บใหม่">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
-                  <span class="wmk-school-shortcut-copy"><strong>WMK Portal</strong><small>ระบบงานโรงเรียน</small></span>
-                  <svg class="wmk-external-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></svg>
-                </a>
-                <a id="wmk-document-search-btn" class="wmk-school-shortcut wmk-school-shortcut-search" hidden style="display:none" aria-disabled="true" target="_blank" rel="noopener noreferrer" title="เปิดระบบค้นหาเอกสารในแท็บใหม่">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4 4"/></svg>
-                  <span class="wmk-school-shortcut-copy"><strong>ค้นหาเอกสาร</strong><small>ค้นหาหนังสือราชการ</small></span>
-                </a>
-              </nav>
-              ${isClericalUser() ? '<button id="wmk-worklinks-btn" class="btn wmk-worklinks-header" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/></svg><span>ลิงก์งาน</span></button>' : ''}
-            </div>
-            <div class="wmk-topbar-actions"><button type="button" id="toggleRail410" aria-controls="rail410" aria-expanded="false">แจ้งเตือน</button>
-              <div class="wmk-user-chip"><span class="wmk-user-avatar">${escapeHtml((state.user.name || state.user.username || 'ผ').slice(0,1))}</span><span class="wmk-user-copy"><strong>${escapeHtml(state.user.name || state.user.username || '')}</strong><small>${escapeHtml(state.user.role || '')}</small></span></div>
-              <button id="wmk-paper-counter" class="wmk-paper-counter" type="button" title="สถิติการลดการใช้กระดาษ (ประมาณการ)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4.8-2.8-7.2-6.2-7.2-10.2A7.2 7.2 0 0 1 12 3.5a7.2 7.2 0 0 1 7.2 7.3C19.2 14.8 16.8 18.2 12 21Z"/><path d="M12 19v-8m0 3c-2.1-.2-3.5-1.5-4.1-3.7M12 13c2.1-.2 3.5-1.5 4.1-3.7"/></svg><span id="wmk-paper-count">— หน้า</span></button>
-              <button id="settings-btn" class="settings-gear-btn" type="button" aria-label="การตั้งค่า" title="การตั้งค่า"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg></button>
-              <button id="logout-btn" class="btn wmk-logout-btn" type="button" aria-label="ออกจากระบบ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>ออกจากระบบ</span></button>
-            </div>
-          </div>
-        </header>
 
-        <main class="wmk-v303-main ${readSidebarCollapsed_() ? 'wmk-sidebar-collapsed' : ''}">
-          <aside class="wmk-dashboard-sidebar" aria-label="เมนูหลัก">
-            <div class="wmk-sidebar-head-row">
-              <div class="wmk-sidebar-user"><span class="wmk-sidebar-avatar">${escapeHtml((state.user.name || state.user.username || 'ผ').slice(0,1))}</span><span><strong>${escapeHtml(state.user.name || state.user.username || '')}</strong><small>${escapeHtml(state.user.role || '')}</small></span></div>
-              <button id="wmk-sidebar-collapse-btn" class="wmk-sidebar-collapse-btn" type="button" aria-label="ย่อหรือขยายเมนูด้านข้าง" title="ย่อหรือขยายเมนูด้านข้าง" aria-expanded="${readSidebarCollapsed_() ? 'false' : 'true'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/><path d="m14 9 3 3-3 3"/></svg></button>
-            </div>
-            <button class="wmk-sidebar-home" type="button" aria-label="หน้าแรก" id="wmk-sidebar-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span>หน้าแรก</span></button>
-            <div class="wmk-sidebar-section-title">เมนูเอกสาร</div>
-            <nav class="dashboard-tabs wmk-tabs" aria-label="เมนูเอกสาร">
-              ${!isTeacher && !isMaintenanceAdmin ? `<button class="tab-button ${state.tab === 'action' ? 'active' : ''}" data-tab="action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>${actionLabel}</span><small>${state.actionDocs.length}</small></button>` : ''}
-              ${!isMaintenanceAdmin ? `<button class="tab-button ${state.tab === 'inbox' ? 'active' : ''}" data-tab="inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 13h4l2 3h4l2-3h4"/></svg><span>หนังสือเข้า</span><small>${state.inboxDocs.length}</small></button>` : ''}
-              <button class="tab-button ${state.tab === 'all' ? 'active' : ''}" data-tab="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h8"/></svg><span>หนังสือทั้งหมด</span><small>${state.allDocs.length}</small></button>
-              ${isClericalUser() ? '<button id="wmk-telegram-tab" class="tab-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.5 18-3.7-7.8L2 9.5 21 3Z"/><path d="m9.8 13.2 5-5"/></svg><span>จัดการการแจ้งเตือน</span></button>' : ''}
-              <button class="tab-button ${state.tab === 'acknowledged' ? 'active' : ''}" data-tab="acknowledged"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16.5 9"/></svg><span>${acknowledgedLabel}</span><small>${state.acknowledgedDocs.length}</small></button>
-              ${!isTeacher?'<button class="tab-button" type="button" id="outMenu410" aria-label="ทะเบียนหนังสือส่ง"><svg viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6M4 5v14"/></svg><span>หนังสือส่ง</span></button>':''}
-            </nav>
-            <div class="wmk-sidebar-section-title wmk-sidebar-tools-heading">เครื่องมือ</div>
-            <button class="wmk-sidebar-tool" type="button" aria-label="ดาวน์โหลดเอกสาร" id="wmk-sidebar-download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg><span>ดาวน์โหลดเอกสาร</span></button>
-            <div class="wmk-sidebar-footer"><span>WMK SARABAN</span><small>VERSION 4.1.0</small></div>
-          </aside>
-
-          <div class="wmk-dashboard-content">
-            <header class="desk410"><div><small>สารบรรณ &nbsp; / &nbsp; หนังสือรับ</small><h1>ทะเบียนหนังสือรับ</h1></div><span>${escapeHtml(new Date().toLocaleDateString('th-TH',{dateStyle:'long',timeZone:'Asia/Bangkok'}))}</span></header>
-            <section class="wmk-overview" aria-label="สรุปเอกสาร">
-              ${!isMaintenanceAdmin && !isTeacher ? `<button type="button" class="wmk-overview-card wmk-stat-action" data-go-tab="action"><span class="wmk-overview-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span class="wmk-overview-copy"><small>${actionLabel}</small><strong>${state.actionDocs.length}</strong><em>รายการ</em></span><span class="wmk-overview-arrow">ดูรายการ</span></button>` : ''}
-              ${!isMaintenanceAdmin ? `<button type="button" class="wmk-overview-card wmk-stat-inbox" data-go-tab="inbox"><span class="wmk-overview-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 13h4l2 3h4l2-3h4"/></svg></span><span class="wmk-overview-copy"><small>หนังสือเข้า</small><strong>${state.inboxDocs.length}</strong><em>รายการ</em></span><span class="wmk-overview-arrow">ดูรายการ</span></button>` : ''}
-              <button type="button" class="wmk-overview-card wmk-stat-all" data-go-tab="all"><span class="wmk-overview-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h8"/></svg></span><span class="wmk-overview-copy"><small>หนังสือทั้งหมด</small><strong>${state.allDocs.length}</strong><em>รายการ</em></span><span class="wmk-overview-arrow">ดูรายการ</span></button>
-              <button type="button" class="wmk-overview-card wmk-stat-ack" data-go-tab="acknowledged"><span class="wmk-overview-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16.5 9"/></svg></span><span class="wmk-overview-copy"><small>${acknowledgedLabel}</small><strong>${state.acknowledgedDocs.length}</strong><em>รายการ</em></span><span class="wmk-overview-arrow">ดูรายการ</span></button>
-            </section>
-
-            <section class="wmk-document-panel" aria-label="พื้นที่จัดการเอกสาร">
-              <div class="wmk-table-title wmk-v303-section-heading"><div><span class="wmk-v303-eyebrow">DOCUMENT MANAGEMENT</span><h2>${({action:actionLabel,inbox:'หนังสือเข้า',all:'หนังสือทั้งหมด',acknowledged:acknowledgedLabel,completed:'เอกสารเสร็จสิ้น',telegram:'จัดการการแจ้งเตือน'}[state.tab] || 'รายการเอกสาร')}</h2><p>จัดการและติดตามหนังสือราชการตามสิทธิ์การใช้งานของคุณ</p></div><span id="wmk-sync-indicator" class="wmk-sync-indicator"><span class="wmk-sync-dot"></span> พร้อมใช้งาน</span></div>
-              <div class="wmk-v303-document-workspace">
-                <div class="wmk-context-toolbar wmk-v303-toolbar">
-                  <div class="wmk-toolbar-actions">
-                    ${isClericalUser() ? '<button id="upload-btn" class="btn btn-primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>นำเข้าหนังสือใหม่</span></button>' : ''}
-                    <button id="refresh-btn" class="btn btn-muted"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/></svg><span>รีเฟรช</span></button>
-                    ${state.inboxDocs.some((doc) => { const own = (Array.isArray(doc.recipients) ? doc.recipients : []).find((item) => item.userId === state.user.userId); return own && !own.acknowledgedAt; }) ? '<button id="acknowledge-all-btn" class="btn btn-ack-all" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/><path d="M12 3a9 9 0 1 0 9 9"/></svg><span>รับทราบทั้งหมด</span></button>' : ''}
-                    ${isClericalUser() ? '<button id="telegram-manual-btn" class="btn btn-muted" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.5 18-3.7-7.8L2 9.5 21 3Z"/><path d="m9.8 13.2 5-5"/></svg><span>แจ้งเตือน Telegram</span></button>' : ''}
-                    <button id="calendar-sort-btn" class="btn btn-muted calendar-sort-btn" type="button" aria-label="จัดเรียงเอกสารตามปฏิทิน" title="จัดเรียงตามปฏิทิน"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3"/></svg><span>จัดเรียงตามปฏิทิน</span></button>
-                  </div>
-                  <div class="wmk-document-filters">
-                    <label class="wmk-search-field" for="search-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4 4"/></svg><input id="search-input" class="input" placeholder="ค้นหาเลขรับ เรื่อง หรือผู้ส่ง" aria-label="ค้นหาเอกสาร"></label>
-                    <select id="doc-filter" class="input wmk-filter-select" aria-label="กรองสถานะการรับทราบ"><option value="all">ทุกสถานะ</option>${stages410.map(s=>"<option>"+s+"</option>").join("")}<option value="unread">ยังไม่รับทราบ</option><option value="read">รับทราบแล้ว</option><option value="incomplete">รับทราบยังไม่ครบ</option><option value="complete">รับทราบครบ</option></select>
-                  </div>
-                </div>
-                <div id="wmk-ack-progress" role="status" aria-live="polite" hidden></div>
-                <div id="calendar-active-filter"></div>
-                <div class="wmk-v303-list-heading"><div><b>รายการหนังสือราชการ</b><small>เลือกหนังสือเพื่อดูรายละเอียดหรือดำเนินงานตามสิทธิ์</small></div><span class="wmk-v303-live-dot"><span></span> อัปเดตข้อมูลอัตโนมัติ</span></div>
-                <div class="card table-wrap wmk-smart-table-wrap wmk-v303-table-wrap"><table class="data-table wmk-smart-table wmk-v303-table" aria-label="รายการเอกสารราชการ"><thead><tr><th>เลขรับ</th><th>เรื่อง / หน่วยงานผู้ส่ง</th><th>สถานะเอกสาร</th><th>คำสั่ง</th></tr></thead><tbody id="document-tbody"></tbody></table></div>
-                <div id="document-pagination" class="document-pagination" aria-label="แบ่งหน้ารายการเอกสาร"></div>
-              </div>
-            </section>
-          </div>
-          ${rail410()}
-        </main>
-      </div>`;
-
-    document.documentElement.dataset.frontendVersion = FRONTEND_BUILD_VERSION;
-
-    // Preserve accessible names when the desktop sidebar hides text labels.
-    root.querySelectorAll('.wmk-dashboard-sidebar .tab-button').forEach(button => {
-      const label = button.querySelector('span');
-      if (label) button.setAttribute('aria-label', label.textContent.trim());
-      if (button.classList.contains('active')) button.setAttribute('aria-current', 'page');
-    });
-    mountRail410();updateWmkClock_();
-    document.getElementById('logout-btn').onclick = async () => {
-      if(!confirm('ออกจากระบบทุกแท็บที่ใช้เซสชันนี้หรือไม่'))return;
-      const token=state.token;
-      clearSession();
-      try{await gasCall('logout',token);}catch(_){showError(Error('ออกจากแท็บนี้แล้ว แต่ยังยืนยันการเพิกถอนฝั่งเซิร์ฟเวอร์ไม่ได้'));}
+  function glyph450(key){
+    const icons={
+      menu:'M3 6h18M3 12h18M3 18h18',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+      action:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 7v5l3 2',
+      inbox:'M3 13l3-9h12l3 9v6H3zM3 13h5l2 3h4l2-3h5',
+      all:'M3 5h7l2 2h9v13H3zM3 11h18',acknowledged:'M21 12a9 9 0 1 1-9-9M8 11l4 4 9-10',
+      bell:'M4 17h16l-2-3V9a6 6 0 1 0-12 0v5zM10 20h4',
+      search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+      calendar:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 15h3',link:'M11 13l2-2m-4 4 6-6M11 5l2-2a6 6 0 0 1 8 8l-3 3M6 10l-3 3a6 6 0 0 0 8 8l2-2',
+      logout:'M10 3H4v18h6M9 12h12m-5-5 5 5-5 5',gear:'M4 8l4-4 3 1 3-1 5 3v4l2 3-3 5h-4l-3 2-5-3v-3l-3-3zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+      filter:'M4 5h16M7 12h10M10 19h4',leaf:'M19 3C18 6 3 1 4 13c1 10 18 9 15-10M4 21l11-11',
+      clip:'M8 13l7-7a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L13 2M6 16l9-9'
     };
-    document.getElementById('refresh-btn').onclick = () => requestDashboard_(false,true).catch(showError);
-    document.getElementById('wmk-sidebar-home')?.addEventListener('click', () => {
-      state.tab = normalizedRoleKey() === 'ครู' ? 'inbox' : (isDocumentMaintenanceAdmin() ? 'all' : 'action');
-      state.documentPage = 1;
-      renderDashboard();
-    });
-    document.getElementById('wmk-sidebar-collapse-btn')?.addEventListener('click', () => {
-      const mainEl = document.querySelector('.wmk-v303-main');
-      if (!mainEl) return;
-      const collapsed = mainEl.classList.toggle('wmk-sidebar-collapsed');
-      writeSidebarCollapsed_(collapsed);
-      document.getElementById('wmk-sidebar-collapse-btn')?.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    });
-    document.querySelectorAll('[data-go-tab]').forEach((button) => {
-      button.addEventListener('click', () => {
-        state.tab = button.dataset.goTab;
-        state.documentPage = 1;
-        renderDashboard();
-      });
-    });
-    const acknowledgeAllBtn = document.getElementById('acknowledge-all-btn');
-    if (acknowledgeAllBtn) acknowledgeAllBtn.onclick = acknowledgeAllPendingDocuments;
-    document.getElementById('wmk-sidebar-download')?.addEventListener('click', openDownloadCenter);
-    document.getElementById('settings-btn').onclick = openSettingsPanel;
-    document.getElementById('wmk-paper-counter')?.addEventListener('click', openWmkPaperStats_);
-    refreshWmkPaperStats_();
-
-
-    const uploadBtn = document.getElementById('upload-btn');
-    if (uploadBtn) uploadBtn.onclick = openUploadModal;
-    document.getElementById('telegram-manual-btn')?.addEventListener('click', () => openTelegramManualModal(false));
-    const documentManageBtn = document.getElementById('document-manage-btn');
-    if (documentManageBtn) documentManageBtn.onclick = openDocumentManagementMenu;
-    document.getElementById('wmk-worklinks-btn')?.addEventListener('click', openWorkLinksModal);
-    const telegramTab=document.getElementById('wmk-telegram-tab');
-    if(telegramTab) { telegramTab.classList.toggle('active',state.tab==='telegram'); if(state.tab==='telegram') telegramTab.setAttribute('aria-current','page'); telegramTab.onclick=()=>{state.tab='telegram';state.documentPage=1;renderDashboard();}; }
-    document.getElementById('calendar-sort-btn').onclick = openCalendarSortModal;
-    document.querySelectorAll('[data-tab]').forEach((button) => {
-      button.onclick = () => {
-        state.tab = button.dataset.tab;
-        state.documentPage = 1;
-            renderDashboard();
-      };
-    });
-    const searchNode = document.getElementById('search-input');
-    const debouncedSearchRender_ = debounce_(() => { if (!searchNode.isConnected) return; state.documentPage = 1; renderDocumentRows(); }, 160);
-    document.getElementById('search-input').addEventListener('input', debouncedSearchRender_);
-    document.getElementById('doc-filter').addEventListener('change', () => { state.documentPage = 1; renderDocumentRows(); });
-    bindDocumentTableEvents_();
-    const mainNode = document.querySelector('.app-shell main');
-    if (mainNode) mainNode.dataset.activeTab = state.tab;
-    if (state.tab === 'telegram' && isClericalUser()) {
-      const main=document.querySelector('.app-shell main');
-      main?.classList.add('wmk-notification-mode');
-      openTelegramManualModal(true);
-    } else {
-      renderDocumentRows();
+    return icons[key]?`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key]}"/></svg>`:icon411(key);
+  }
+  const fmt450=n=>Number(n||0).toLocaleString('th-TH');
+  function navItems450(){
+    const role=normalizedRoleKey(),teacher=role==='ครู',admin=isDocumentMaintenanceAdmin();
+    return [
+      ...(!teacher&&!admin?[['action',isClericalUser()?'งานรอดำเนินการ':role==='รองผู้อำนวยการ'?'รอพิจารณา':'รอสั่งการ',state.actionDocs]]:[]),
+      ...(!admin?[['inbox',teacher?'รอลงชื่อรับทราบ':'หนังสือเข้า',state.inboxDocs]]:[]),
+      ['all',teacher?'หนังสือของฉัน':'หนังสือทั้งหมด',state.allDocs],
+      ['acknowledged',teacher?'รับทราบแล้ว':'มีผู้รับทราบแล้ว',state.acknowledgedDocs]
+    ];
+  }
+  function desk450(){
+    const owner=state.user.userId+'|'+state.user.role;
+    if(state.desk450?.owner!==owner)state.desk450={owner,tabs:{}};
+    return state.desk450.tabs[state.tab]??={q:'',status:'all',order:'desc',day:'',fy:'',kind:'',route:'',page:1,top:0,extra:false,calendar:null};
+  }
+  function fiscal450(d){
+    const a=d.createdAt||d.updatedAt;if(!a)return '';
+    const t=bangkokDateParts_(a);return t?String(t.year+543+(t.month>=10?1:0)):'';
+  }
+  function normalize450(s){return String(s||'').toLowerCase().replace(/[๐-๙]/g,x=>String(x.charCodeAt(0)-3664)).replace(/\s/g,'')}
+  function userAck450(d){return d.recipients?.find(r=>r.userId===state.user.userId)}
+  function stats450(){
+    return navItems450().map(([key,label,docs])=>`<button type="button" data-go-tab="${key}" aria-pressed="${key===state.tab}"><i>${glyph450(key)}</i><span>${label}<b data-count450="${key}">${fmt450(docs.length)}</b></span></button>`).join('');
+  }
+  function choose450(tab,reset=false){
+    const list=$410('list450');
+    if(list&&list.dataset.tab===state.tab)desk450().top=list.scrollTop;
+    state.tab=tab;
+    if(reset&&state.desk450)delete state.desk450.tabs[tab];
+    const x=desk450();state.documentPage=x.page;state.calendarFilter=x.calendar;
+    renderDashboard();
+    if(reset)$410("list450").scrollTop=x.top=0;
+  }
+  function options450(list,value){
+    return [...new Set([...list,value].filter(Boolean))].sort((a,b)=>b.localeCompare(a,'th')).map(a=>`<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+  }
+  function filters450(x){
+    return `<div class="filter450">
+      <label class="query450">${glyph450('search')}<input id="search-input" type="search" aria-label="ค้นหาหนังสือ" placeholder="ค้นหาเลขรับ เลขที่หนังสือ เรื่อง หรือผู้ส่ง" value="${escapeHtml(x.q)}"></label>
+      <select id="doc-filter" aria-label="สถานะ"><option value="all">ทุกสถานะ</option>${stages410.map(s=>'<option>'+s+'</option>').join('')}<option value="unread">ยังไม่รับทราบ</option><option value="read">รับทราบแล้ว</option><option value="incomplete">รับทราบยังไม่ครบ</option><option value="complete">รับทราบครบ</option><option value="urgent">ด่วน</option><option value="notified">มีการเตือนซ้ำ</option></select>
+      <select id="sort450" aria-label="เรียงลำดับ"><option value="desc">เลขรับล่าสุด</option><option value="asc">เลขรับเก่าสุด</option><option value="new">อัปเดตล่าสุด</option><option value="urgent">ด่วนก่อน</option><option value="pending">ค้างนานก่อน</option><option value="title">เรื่อง ก–ฮ</option></select>
+      <button id="more450" aria-expanded="${x.extra}">${glyph450('filter')} ตัวกรอง</button>
+      <button id="clear450" title="ล้างตัวกรอง" aria-label="ล้างตัวกรอง">${glyph450('close')}</button>
+    </div>
+    <div id="extra450" ${x.extra?'':'hidden'}>
+      <label>วันที่รับ<input type="date" id="day450"></label>
+      <label>ปีงบประมาณ<select id="fy450"><option value="">ทุกปี</option>${options450(state.allDocs.map(fiscal450),x.fy)}</select></label>
+      <label>ประเภทหนังสือ<select id="kind450"><option value="">ทุกประเภท</option>${options450(state.allDocs.map(d=>d.documentType||'หนังสือทั่วไป'),x.kind)}</select></label>
+      <label>เส้นทาง<select id="route450"><option value="">ทุกเส้นทาง</option><option>ปกติ</option><option>รักษาการ</option><option>ผู้อำนวยการดำเนินงาน</option></select></label>
+      <button id="calendar-sort-btn">${glyph450('calendar')} สัปดาห์ / เดือน / ปี</button>
+    </div><div id="calendar-active-filter"></div>`;
+  }
+  function renderDashboard(){
+    const teacher=normalizedRoleKey()==='ครู',clerk=isClericalUser(),x=desk450(),items=navItems450();
+    const name=escapeHtml(state.user.name||state.user.username),role=escapeHtml(state.user.role);
+    const title=teacher?'ห้องทำงานครู':clerk||isDocumentMaintenanceAdmin()?'ทะเบียนหนังสือรับ':'ห้องทำงานผู้บริหาร';
+    const tool=(id,icon,label,cls='')=>`<button type="button" id="${id}" class="${cls}" title="${label}" aria-label="${label}">${glyph450(icon)}<span>${label}</span></button>`;
+    const tabs=items.map(([key,label,docs])=>`<button data-tab="${key}" title="${label}" aria-label="${label}" ${state.tab===key?'aria-current="page"':''}>${glyph450(key)}<span>${label}</span><small data-count450="${key}">${fmt450(docs.length)}</small></button>`).join('');
+    const page=items.find(([key])=>key===state.tab)?.[1]||'รายการหนังสือ';
+    const prev=$410('list450');
+    if(prev&&prev.dataset.tab===state.tab&&$410('wmk450')?.dataset.owner===state.desk450.owner)x.top=prev.scrollTop;
+    root.innerHTML=`<div id="wmk450" class="app-shell" data-owner="${escapeHtml(state.desk450.owner)}">
+    <header class="bar450">
+      ${tool('wmk-sidebar-collapse-btn','menu','เมนู','icon450')}
+      <div class="brand450"><img src="${SCHOOL_LOGO_URL}" alt=""><div>สารบรรณ <b>WMK</b><small>โรงเรียนวัดแม่กะ</small></div></div>
+      <a id="wmk-portal-btn" href="https://wmk-portal.vercel.app/" rel="noopener noreferrer" target="_blank">${glyph450('grid')} WMK Portal</a>
+      ${clerk?tool('wmk-worklinks-btn','link','ลิงก์งาน'):''}
+      <button type="button" id="wmk-paper-counter" title="สถิติการใช้กระดาษ">${glyph450('leaf')}<span id="wmk-paper-count">— หน้า</span></button>
+      ${tool('toggleRail410','bell','แจ้งเตือน','icon450')}
+      <button id="who450" title="บัญชีของฉัน"><i>${name.slice(0,1)}</i><span>${name}<small>${role}</small></span></button>
+      ${tool('settings-btn','gear','ตั้งค่า','icon450')+tool('logout-btn','logout','ออกจากระบบ')}
+    </header>
+    <main id="desk450" class="desk450 ${readSidebarCollapsed_()&&!window.matchMedia?.('(max-width:960px)')?.matches?'fold450':''} ${state.tab==='telegram'?'tg450':''}">
+      <nav class="side450" aria-label="เมนูหลัก">
+        ${tool('wmk-sidebar-home','grid','หน้าแรก')}<p>หนังสือรับ</p>${tabs}
+        <p>เครื่องมือ</p>
+        ${!teacher?tool('outMenu410','send','หนังสือส่ง'):''}
+        ${clerk?tool('wmk-telegram-tab','bell','แจ้งเตือน Telegram'):''}
+        ${tool('wmk-sidebar-download','down','ดาวน์โหลดเอกสาร')}
+        <div class="compactNav450">
+          ${tool('compactMe450','gear', 'บัญชีของฉัน')}
+          ${tool('compactRefresh450','circle','รีเฟรช')}
+          ${tool('compactPortal450','grid','WMK Portal')}
+          ${clerk?tool('compactLinks450','link','ลิงก์งาน'):''}
+          ${tool('compactPaper450','leaf','สถิติการใช้กระดาษ')}
+        </div>
+        <small>WMK SARABAN &nbsp; 4.5.0</small>
+      </nav>
+      <section class="board450" id="list450" data-tab="${state.tab}">
+        <div class="intro450"><div><h1>${title}</h1><small id="wmk-sync-indicator">อัปเดตข้อมูลอัตโนมัติ</small></div>
+        ${tool('refresh-btn','circle','รีเฟรช','icon450')}
+        ${clerk?tool('upload-btn','plus','นำเข้าหนังสือ','main450'):''}
+        <button id="acknowledge-all-btn" class="main450" ${state.inboxDocs.length&&state.tab==='inbox'?'':'hidden'}>รับทราบทั้งหมด</button></div>
+        <div class="stats450">${stats450()}</div>
+        <div id="banner450"></div>
+        <section class="papers450"><div class="section450"><h2>${page}</h2><span id="total450"></span>
+        <button id="urgent450" aria-pressed="false"></button></div>
+        ${filters450(x)}
+        <div id="wmk-ack-progress" role="status" aria-live="polite" hidden></div>
+        <div class="table-wrap"><table aria-label="รายการหนังสือราชการ"><thead><tr><th>เลขรับ / วันที่</th><th>เรื่องและหน่วยงานผู้ส่ง</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead><tbody id="document-tbody"></tbody></table></div>
+        <div id="document-pagination" aria-label="แบ่งหน้า"></div></section>
+      </section>${rail410()}</main></div>`;
+    document.documentElement.dataset.frontendVersion='v4.5.0';
+    mountRail410();updateWmkClock_();
+    const logo=root.querySelector?.('.brand450 img');
+    if(logo){
+      logo.onerror=()=>logo.hidden=true;
+      if(logo.complete&&!logo.naturalWidth)logo.hidden=true;
     }
+    for(const [key,target] of Object.entries({Me:'who450',Portal:'wmk-portal-btn',Refresh:'refresh-btn',Paper:'wmk-paper-counter',Links:'wmk-worklinks-btn'})){
+      const btn=$410('compact'+key+'450');
+      if(btn)btn.onclick=()=>{main.classList.remove('menu450');menu.setAttribute('aria-expanded','false');$410(target)?.click()};
+    }
+    const main=$410('desk450'),menu=$410('wmk-sidebar-collapse-btn');
+    const small=()=>window.matchMedia?.('(max-width:960px)')?.matches;
+    menu.setAttribute('aria-expanded',String(!small()&&!readSidebarCollapsed_()));
+    menu.onclick=()=>{
+      const narrow=small();
+      const open=narrow?main.classList.toggle('menu450'):!main.classList.toggle('fold450');
+      if(!narrow)writeSidebarCollapsed_(!open);
+      else $410('rail410').classList.remove('visible410');
+      menu.setAttribute('aria-expanded',String(open));
+    };
+    main.addEventListener('click',e=>{if(!e.target.closest('.side450'))main.classList.remove('menu450')});
+    $410('toggleRail410').addEventListener('click',()=>main.classList.remove('menu450'));
+    $410('wmk-sidebar-home').onclick=()=>choose450(items[0][0],true);
+    root.querySelectorAll('[data-go-tab],button[data-tab]').forEach(b=>b.onclick=()=>choose450(b.dataset.goTab||b.dataset.tab));
+    $410('who450').onclick=$410('settings-btn').onclick=openSettingsPanel;
+    $410('wmk-paper-counter').onclick=openWmkPaperStats_;refreshWmkPaperStats_();
+    $410('wmk-sidebar-download').onclick=openDownloadCenter;
+    if(clerk){
+      $410('upload-btn').onclick=openUploadModal;
+      $410('wmk-worklinks-btn').onclick=openWorkLinksModal;
+      $410('wmk-telegram-tab').onclick=()=>choose450('telegram');
+      if(state.tab==='telegram')$410('wmk-telegram-tab').setAttribute('aria-current','page');
+    }
+    $410('refresh-btn').onclick=()=>requestDashboard_(false,true).catch(showError);
+    $410('logout-btn').onclick=async()=>{
+      if(!confirm('ออกจากระบบทุกแท็บที่ใช้เซสชันนี้หรือไม่'))return;
+      const token=state.token;clearSession();try{await gasCall('logout',token)}catch(_){showError(Error('ยังยืนยันการออกจากระบบฝั่งเซิร์ฟเวอร์ไม่ได้'))}
+    };
+    $410('acknowledge-all-btn').onclick=()=>reviewAck450(state.inboxDocs.map(d=>d.docId),true);
+    const update=()=>{state.documentPage=1;renderDocumentRows()};
+    $410('search-input').oninput=debounce_(e=>{if(e.target.isConnected){x.q=e.target.value;update()}},140);
+    for(const [id,key] of Object.entries({'doc-filter':'status',sort450:'order',day450:'day',fy450:'fy',kind450:'kind',route450:'route'})){
+      const node=$410(id);node.value=x[key];
+      node.onchange=()=>{x[key]=node.value;if(key==='day'||key==='fy'){x.calendar=state.calendarFilter=null;if(node.value){const k=key==='day'?'fy':'day';x[k]=$410(k+'450').value=''}}update()};
+    }
+    $410('clear450').onclick=()=>choose450(state.tab,true);
+    $410('more450').onclick=e=>{x.extra=!x.extra;$410('extra450').hidden=!x.extra;e.currentTarget.setAttribute('aria-expanded',String(x.extra))};
+    $410('calendar-sort-btn').onclick=openCalendarSortModal;
+    $410('urgent450').onclick=()=>{$410('doc-filter').value=x.status=x.status==='urgent'?'all':'urgent';update()};
+    bindDocumentTableEvents_();
+    if(state.tab==='telegram'&&clerk)openTelegramManualModal(true);
+    else renderDocumentRows();
+    if($410('list450'))$410('list450').scrollTop=x.top;
+  }
+  function repaintDesk450(){
+    if(!$410('wmk450')||$410('wmk450').dataset.owner!==state.user.userId+'|'+state.user.role||
+      $410('list450')?.dataset.tab!==state.tab||state.tab==='telegram')return false;
+    for(const [key,,docs] of navItems450())root.querySelectorAll('[data-count450="'+key+'"]').forEach(n=>n.textContent=fmt450(docs.length));
+    $410('acknowledge-all-btn').hidden=state.tab!=='inbox'||!state.inboxDocs.length;
+    const old=$410('rail410'),opened=old.classList.contains('visible410'),top=old.scrollTop;
+    old.outerHTML=rail410();mountRail410();updateWmkClock_();$410('rail410').scrollTop=top;
+    if(opened)$410('rail410').classList.add('visible410');
+    renderDocumentRows();return true;
   }
 
   function currentDocuments() {
@@ -241,7 +254,7 @@
 
   function filterDocumentsByCalendar_(documents) {
     const docs = [...(documents || [])];
-    if (state.tab !== 'all') return docs;
+    if (state.tab !== 'all' && !state.calendarFilter?.onTab450) return docs;
     const filter = state.calendarFilter;
     if (!filter) return docs;
     const range = filter.mode === 'week' ? weekRangeFromYmd_(filter.anchor) : null;
@@ -353,8 +366,8 @@
     });
     if (!result.isConfirmed || !result.value) return;
     state.calendarFilter = result.value;
-    state.tab = 'all';
-    state.documentPage = 1;
+    const x=desk450();x.calendar=state.calendarFilter={...result.value,onTab450:true};x.day=x.fy='';
+    state.documentPage=1;
     renderDashboard();
   }
 
@@ -396,90 +409,101 @@
     return 'ack-btn-normal';
   }
 
-  function renderDocumentRows() {
-    paintAckProgress_();
-    const tbody = document.getElementById('document-tbody');
-    if (!tbody) return;
-    const query = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
-    const filter = document.getElementById('doc-filter')?.value || 'all';
-    let sourceDocs = currentDocuments();
-    sourceDocs = filterDocumentsByCalendar_(sourceDocs);
-    renderCalendarActiveFilter_();
-    let docs = sourceDocs.filter((doc) => {
-      const text = doc._searchText || `${doc.recvNo} ${doc.subject} ${doc.fromSender} ${doc.status} ${doc.operationMode || ''} ${doc.priority || ''} ${doc.dispatchMode || ''}`.toLowerCase();
-      if (query && !text.includes(query)) return false;
-      const ownRecipient = (Array.isArray(doc.recipients) ? doc.recipients : []).find((item) => item.userId === state.user.userId);
-      if(stages410.includes(filter))return stage410(doc)===filter;
-      if (filter === 'unread') return ownRecipient ? !ownRecipient.acknowledgedAt : doc.ackCount < doc.recipientCount;
-      if (filter === 'read') return ownRecipient ? !!ownRecipient.acknowledgedAt : false;
-      if (filter === 'incomplete') return doc.recipientCount > 0 && doc.ackCount < doc.recipientCount;
-      if (filter === 'complete') return doc.recipientCount > 0 && doc.ackCount === doc.recipientCount;
+
+  function renderDocumentRows(){
+    const tbody=$410('document-tbody');if(!tbody)return;
+    const x=desk450(),teacher=normalizedRoleKey()==='ครู';
+    x.q=$410('search-input')?.value||'';x.status=$410('doc-filter')?.value||'all';
+    x.calendar=state.calendarFilter;
+    const query=normalize450(x.q),filter=x.status;
+    const list=currentDocuments();
+    $410('urgent450').textContent='ด่วน '+fmt450(list.filter(d=>d.priority==='ด่วน').length);
+    $410('urgent450').setAttribute('aria-pressed',String(filter==='urgent'));
+    const alerts=state.inboxDocs.filter(d=>d.remindedAt);
+    const banner=$410('banner450');
+    banner.innerHTML=alerts.length?`<button>${glyph450('bell')} ธุรการเตือนให้รับทราบ ${alerts.length} ฉบับ · ดูรายการ</button>`:'';
+    if(banner.firstElementChild)banner.firstElementChild.onclick=()=>{choose450('inbox',true);$410('doc-filter').value='notified';renderDocumentRows()};
+    const chip=$410('calendar-active-filter');
+    chip.innerHTML=x.calendar?`<button>${escapeHtml(calendarFilterLabel_())} ×</button>`:'';
+    if(chip.firstElementChild)chip.firstElementChild.onclick=()=>{state.calendarFilter=x.calendar=null;state.documentPage=1;renderDocumentRows()};
+    const rows=filterDocumentsByCalendar_(list).filter(d=>{
+      if(x.fy&&fiscal450(d)!==x.fy||x.day&&(!(d.createdAt||d.updatedAt)||bangkokDateParts_(d.createdAt||d.updatedAt)?.key!==x.day))return false;
+      if(x.kind&&(d.documentType||'หนังสือทั่วไป')!==x.kind||x.route&&(d.operationMode||'ปกติ')!==x.route)return false;
+      if(query&&!normalize450([d.referenceNo,d.recvNo,d.subject,d.fromSender,d.status,d.documentType,d.operationMode,d.dispatchMode,d.priority].join(' ')).includes(query))return false;
+      const own=userAck450(d);
+      if(stages410.includes(filter))return stage410(d)===filter;
+      if(filter==='unread')return own?!own.acknowledgedAt:d.ackCount<d.recipientCount;
+      if(filter==='read')return !!own?.acknowledgedAt;
+      if(filter==='incomplete')return d.recipientCount>0&&d.ackCount<d.recipientCount;
+      if(filter==='complete')return d.recipientCount>0&&d.ackCount===d.recipientCount;
+      if(filter==='urgent')return d.priority==='ด่วน';
+      if(filter==='notified')return !!d.remindedAt;
       return true;
     });
-    docs = sortDocumentsByReceiveNumberDesc(docs);
-    const totalFiltered = docs.length;
-    renderDocumentPagination_(totalFiltered);
-    if (!docs.length) {
-      tbody.innerHTML = '<tr class="wmk-empty-row"><td colspan="4"><div class="wmk-empty-document-state"><span class="wmk-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/></svg></span><strong>ไม่มีเอกสารในรายการนี้</strong><small>ลองเปลี่ยนตัวกรองหรือค้นหาด้วยคำอื่น</small></div></td></tr>';
-      return;
+    const docs=sortDocumentsByReceiveNumberDesc(rows);
+    if(x.order==='asc')docs.reverse();
+    if(x.order==='new')docs.sort((a,b)=>b._ts-a._ts);
+    if(x.order==='pending')docs.sort((a,b)=>a._ts-b._ts);
+    if(x.order==='title')docs.sort((a,b)=>String(a.subject||'').localeCompare(b.subject||'','th'));
+    if(x.order==='urgent')docs.sort((a,b)=>Number(b.priority==='ด่วน')-Number(a.priority==='ด่วน'));
+    renderDocumentPagination_(docs.length);x.page=state.documentPage;
+    $410('total450').textContent=fmt450(docs.length)+' ฉบับ';
+    const pageSize=Number(state.displaySettings?.pageSize||25),queue=new Set(state.actionDocs.map(d=>d.docId));
+    const html=docs.slice((x.page-1)*pageSize,x.page*pageSize).map(d=>{
+      const id=escapeHtml(d.docId),own=userAck450(d),total=+d.recipientCount||0,count=+d.ackCount||0;
+      const urgent=d.priority==='ด่วน',finished=stage410(d)===stages410[2];
+      const cmd=(css,label,icon='')=>`<button type="button" data-doc-id="${id}" class="${css}">${icon?glyph450(icon):''}${label}</button>`;
+      const progress=total?cmd('ack-status-btn meter450',`<span>รับทราบ ${count}/${total} <b>${Math.round(count*100/total)}%</b></span><progress max="${total}" value="${count}"></progress>`):'';
+      const action=isDocumentMaintenanceAdmin()?cmd('admin-edit-doc-btn','แก้ไขเอกสาร'):
+        queue.has(d.docId)&&!teacher?cmd('action-doc-btn main450',isClericalUser()?(d.status==='รอธุรการจ่ายเรื่องให้ผู้รับ'?'จ่ายหนังสือ':'ประทับตรา'):normalizedRoleKey()==='รองผู้อำนวยการ'?'พิจารณา':'สั่งการ'):'';
+      const ack=own&&!own.acknowledgedAt?cmd('acknowledge-btn '+acknowledgementButtonClass(d),'รับทราบ'):'';
+      const badge=teacher&&own?(own.acknowledgedAt?'รับทราบแล้ว':'รอรับทราบ'):stage410(d);
+      const stamp=own?.acknowledgedAt?'รับทราบ '+date410(own.acknowledgedAt):own?.openedAt?'เปิดอ่านแล้ว':'';
+      return `<tr data-key="${id}">
+        <td><strong>${escapeHtml(d.recvNo)}</strong><small>${d.createdAt?escapeHtml(new Date(d.createdAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Bangkok'})):'—'}</small></td>
+        <td>${urgent?'<em class="urgent450">ด่วน</em>':''}${d.remindedAt?'<em class="urgent450">เตือนซ้ำ</em>':''}${cmd('detailBtn410 subject450',escapeHtml(d.subject))}
+        <small>${d.referenceNo?escapeHtml(d.referenceNo)+' · ':''}${escapeHtml(d.fromSender)} ${d.attachments?.length?' · '+d.attachments.length+' ไฟล์':''}</small>
+        ${d.operationMode||d.dispatchMode||d.dispatchType?'<small>'+escapeHtml([d.operationMode,d.dispatchMode||d.dispatchType].filter(Boolean).join(' · '))+'</small>':''}
+        ${stamp?'<small>'+escapeHtml(stamp)+'</small>':''}</td>
+        <td><span class="stage450 ${teacher?own?.acknowledgedAt?'done':'':' '+(finished?'done':'')}">${badge}</span>
+        ${!total?'<small>'+escapeHtml(d.status)+'</small>':progress}</td>
+        <td><div class="actions450">${action}${cmd('view-doc-btn','เปิดอ่าน','file')}${ack}
+        <details class="wmk-smart-more"><summary aria-label="เพิ่มเติม">•••</summary><div>
+        ${cmd('detailBtn410','ข้อมูลและเส้นทาง','action')}
+        ${cmd('attachment-btn','ไฟล์แนบ / รวม PDF ('+(d.attachments||[]).length+')','clip')}
+        ${isClericalUser()&&total?cmd('reminder-doc-btn','แจ้งเตือน Telegram','send'):''}
+        ${total?cmd('ack-status-btn','ติดตามผู้รับ','people'):''}</div></details></div></td></tr>`;
+    });
+    if(!html.length)html.push('<tr class="empty450"><td colspan="4">ไม่มีหนังสือในรายการนี้ ลองเลือกหมวดอื่นหรือล้างตัวกรอง</td></tr>');
+    if(!tbody.children)tbody.innerHTML=html.join('');
+    else{
+      // Keep identical rows, keyboard focus and the current scroll position during polling.
+      const saved=new Map([...tbody.children].map(row=>[row.dataset.key,row]));
+      const parser=document.createElement('tbody');
+      html.forEach((text,i)=>{
+        const key=docs[(x.page-1)*pageSize+i]?.docId;
+        let row=saved.get(key);
+        if(!row||row._source450!==text){
+          parser.innerHTML=text;row=parser.firstElementChild;row._source450=text;
+        }
+        if(row!==tbody.children[i])tbody.insertBefore(row,tbody.children[i]||null);
+      });
+      while(tbody.children.length>html.length)tbody.lastElementChild.remove();
     }
-    const pageSize = Number(state.displaySettings?.pageSize || 25);
-    const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
-    state.documentPage = Math.max(1, Math.min(totalPages, Number(state.documentPage || 1)));
-    docs = docs.slice((state.documentPage - 1) * pageSize, state.documentPage * pageSize);
-    try {
-    const queueIds = new Set(state.actionDocs.map(item => item.docId));
-    tbody.innerHTML = docs.map((doc) => {
-      const isAckComplete = Number(doc.recipientCount || 0) > 0 && Number(doc.ackCount || 0) >= Number(doc.recipientCount || 0);
-      const showAckCompletionColor = ['inbox', 'acknowledged', 'completed', 'all'].includes(state.tab);
-      const ackStatusClass = showAckCompletionColor
-        ? (isAckComplete ? 'text-green-600 font-bold' : 'text-red-600 font-bold')
-        : 'text-slate-600';
-      const completionCount = Number(doc.completionCount || 0);
-      const recipientCount = Number(doc.recipientCount || 0);
-      const recipientText = recipientCount
-        ? `<button class="text-xs ${ackStatusClass} underline ack-status-btn" data-doc-id="${escapeHtml(doc.docId)}">รับทราบ ${doc.ackCount}/${recipientCount}</button>`
-        : '';
-      const ownRecipient = (Array.isArray(doc.recipients) ? doc.recipients : []).find((item) => item.userId === state.user.userId);
-      const ackButton = state.tab === 'inbox' && ownRecipient && !ownRecipient.acknowledgedAt
-        ? `<button class="btn text-xs acknowledge-btn ${acknowledgementButtonClass(doc)}" data-doc-id="${escapeHtml(doc.docId)}">รับทราบ</button>` : '';
-      // Completion workflow retired; acknowledgement remains available.
-
-      const priorityBadge = doc.priority === 'ด่วน' ? '<span class="badge badge-urgent">ด่วน</span>' : '<span class="badge badge-normal">ปกติ</span>';
-      const circularBadge = doc.dispatchMode === 'เวียนคณะครู' || doc.dispatchType === 'เวียนคณะครู'
-        ? '<span class="badge badge-circular">เวียนคณะครู</span>' : '';
-      const readButton = `<button class="btn btn-muted text-xs view-doc-btn quick-view-btn" data-doc-id="${escapeHtml(doc.docId)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>เปิดอ่าน</span></button>`;
-      const inQueue = queueIds.has(doc.docId);
-      const actionLabel = isClericalUser() && doc.status === 'รอธุรการจ่ายเรื่องให้ผู้รับ'
-        ? 'จ่ายหนังสือ' : 'ประทับตรา / จัดการ';
-      const actionButton = isDocumentMaintenanceAdmin()
-        ? `<button class="btn btn-admin-edit text-xs admin-edit-doc-btn" data-doc-id="${escapeHtml(doc.docId)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5z"/><path d="m13.8 6.7 3.5 3.5"/></svg><span>แก้ไขเอกสาร</span></button>${readButton}`
-        : (inQueue && normalizedRoleKey() !== 'ครู'
-          ? `<button class="btn btn-primary text-xs action-doc-btn" data-doc-id="${escapeHtml(doc.docId)}">${actionLabel}</button>${readButton}`
-          : readButton);
-      const replaceButton = ''; // WMK V6: PDF replacement retired; attachment merging retained.
-      const reminderButton = isClericalUser() && recipientCount
-        ? `<button class="btn btn-reminder text-xs reminder-doc-btn" data-doc-id="${escapeHtml(doc.docId)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>ส่งการแจ้งเตือน</span></button>`
-        : '';
-      // The same four-tab data and backend handlers power desktop rows and mobile compact cards.
-      // Secondary actions retain their original class names and are wired below.
-      const actionExtras = `${reminderButton}${replaceButton}<button type="button" class="btn btn-purple text-xs attachment-btn" data-doc-id="${escapeHtml(doc.docId)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 12.5 7.1-7.1a3 3 0 0 1 4.2 4.2l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2"/></svg><span>ไฟล์แนบ / รวม PDF (${(doc.attachments || []).length})</span></button>`;
-      const statusBadges = `<span class="badge" title="${escapeHtml(doc.status)}">${stage410(doc)}</span>${operationBadge(doc.operationMode)}${doc.recipientCount ? priorityBadge : ''}${circularBadge}`;
-      return `<tr class="wmk-document-row wmk-smart-row" data-document-receive="${escapeHtml(doc.recvNo)}">
-        <td class="wmk-smart-number"><span class="wmk-v303-file-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><strong>${escapeHtml(doc.recvNo)}</strong></td>
-        <td class="wmk-smart-description"><button class="wmk-smart-subject detailBtn410" data-doc-id="${escapeHtml(doc.docId)}" title="รายละเอียดและประวัติ">${escapeHtml(doc.subject)}</button><div class="wmk-smart-meta"><span class="wmk-v303-sender">จาก: ${escapeHtml(doc.fromSender)}</span><span><svg class="wmk-meta-clip" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 12.5 7.1-7.1a3 3 0 0 1 4.2 4.2l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2"/></svg> ${(doc.attachments || []).length} ไฟล์</span></div></td>
-        <td class="wmk-smart-status"><div class="wmk-smart-badges">${statusBadges}</div><div class="wmk-smart-ack">${recipientText}</div></td>
-        <td class="wmk-document-actions-cell"><div class="wmk-smart-action-area"><div class="wmk-smart-primary">${actionButton}${ackButton}</div><details class="wmk-smart-more"><summary aria-label="คำสั่งเพิ่มเติมของเอกสาร ${escapeHtml(doc.recvNo)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>เพิ่มเติม</span></summary><div class="wmk-smart-more-panel">${actionExtras}</div></details></div></td>
-      </tr>`;
-    }).join('');
-    } catch (renderError) {
-      console.error('[WMK] document row rendering failed', renderError);
-      tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8">ไม่สามารถแสดงรายการเอกสารได้ กรุณาตรวจสอบ Console และแจ้งผู้ดูแลระบบ</td></tr>';
-      return;
-    }
-
     paintAckProgress_();
-    // V10.16: Event delegation on #document-tbody (bound once per renderDashboard)
+  }
+  async function reviewAck450(ids,batch){
+    const token=state.token,uid=state.user.userId;
+    const pending=ids.map(findDoc).filter(d=>d&&userAck450(d)&&!userAck450(d).acknowledgedAt);
+    if(!pending.length)return;
+    if(!state.user.signatureConfigured)return Swal.fire('ยังไม่มีลายเซ็น','กรุณาติดต่อผู้ดูแลระบบเพื่อเพิ่มลายเซ็น','warning');
+    const answer=await Swal.fire({title:batch?'ลงชื่อรับทราบทั้งหมด':'ยืนยันการรับทราบ',
+      html:`<div class="review411"><b>${escapeHtml(state.user.name)}</b><p>${batch?'ทุกฉบับในกล่องเข้า รวมรายการที่ตัวกรองซ่อนไว้':'หนังสือที่เลือก'} · ${pending.length} ฉบับ</p><ol>${pending.map(d=>`<li>${escapeHtml(d.recvNo)} · ${escapeHtml(d.subject)}</li>`).join('')}</ol></div>`,
+      confirmButtonText:'รับทราบ '+pending.length+' ฉบับ',cancelButtonText:'กลับ',focusCancel:true,showCancelButton:true,confirmButtonColor:'#c41739'});
+    if(!answer.isConfirmed||state.token!==token||uid!==state.user?.userId)return;
+    const remaining=pending.filter(d=>{const now=findDoc(d.docId);return now&&userAck450(now)&&!userAck450(now).acknowledgedAt&&now.currentFileId===d.currentFileId});
+    if(remaining.length!==pending.length)return Swal.fire('รายการเปลี่ยนแปลง','โปรดตรวจรายการอีกครั้ง','info');
+    return enqueueAck_(remaining.map(d=>d.docId),batch);
   }
 
   function bindDocumentTableEvents_() {
@@ -490,6 +514,14 @@
     tbody.addEventListener('toggle', (event) => {
       const menu = event.target;
       if (!menu || !menu.classList?.contains('wmk-smart-more') || !menu.open) return;
+      const pop=menu.querySelector('div');
+      if(pop){
+        pop.style.removeProperty('transform');
+        const edge=pop.getBoundingClientRect();
+        const dx=Math.max(8-edge.left,Math.min(0,window.innerWidth-8-edge.right));
+        if(dx)pop.style.transform='translateX('+dx+'px)';
+        if(edge.bottom>innerHeight)pop.scrollIntoView({block:'nearest'});
+      }
       tbody.querySelectorAll('.wmk-smart-more[open]').forEach((other) => {
         if (other !== menu) other.open = false;
       });
@@ -505,7 +537,7 @@
       if (button.classList.contains('action-doc-btn')) return openWorkspace(button.dataset.docId, true);
       if (button.classList.contains('admin-edit-doc-btn')) return openSystemAdminDocumentEditor(button.dataset.docId);
       if (button.classList.contains('view-doc-btn')) return openQuickDocumentViewer(button.dataset.docId);
-      if (button.classList.contains('acknowledge-btn')) return acknowledge(button.dataset.docId);
+      if (button.classList.contains('acknowledge-btn')) return reviewAck450([button.dataset.docId],false);
       if (button.classList.contains('ack-status-btn')) return showAckStatus(button.dataset.docId);
       if (button.classList.contains('attachment-btn')) return openAttachments(button.dataset.docId);
       if (button.classList.contains('reminder-doc-btn')) return openTelegramManualModal();

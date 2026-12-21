@@ -7,6 +7,7 @@ function stage410(d){
 function date410(d){return d?new Date(d).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Bangkok'}):'—';}
 function rail410(){
   const pending=[...new Map([...state.actionDocs,...state.inboxDocs].map(d=>[d.docId,d])).values()];
+  pending.sort((a,b)=>Number(!!b.remindedAt)-Number(!!a.remindedAt)||Number(b.priority==='ด่วน')-Number(a.priority==='ด่วน'));
   const links=docs=>docs.slice(0,4).map(d=>`<button data-detail="${escapeHtml(d.docId)}"><small>${escapeHtml(d.recvNo)} · ${date410(d.updatedAt)}</small>${escapeHtml(d.subject)}</button>`).join('')||'<p>ยังไม่มีรายการ</p>';
   const counts=[0,0,0];state.allDocs.forEach(d=>counts[stages410.indexOf(stage410(d))]++);
   return `<aside id="rail410" aria-label="ข้อมูลและการแจ้งเตือน">
@@ -37,22 +38,86 @@ function office410(title,id){
   panel.querySelector('header button').focus();
   return panel.querySelector('article');
 }
-async function detail410(id){
-  const d=findDoc(id);if(!d)return;
-  const a=office410('รายละเอียดหนังสือรับ','detail410');
-  a.innerHTML=`<p class="eyebrow410">${escapeHtml(d.recvNo)} · ${date410(d.createdAt)}</p><h2>${escapeHtml(d.subject)}</h2>
-    <p>${escapeHtml(d.documentType)} · จาก ${escapeHtml(d.fromSender)} · ${escapeHtml(d.priority||'ปกติ')} · ${escapeHtml(d.dispatchType||'ยังไม่จ่าย')}</p>
-    <div class="track410">${stages410.map(s=>`<span class="${stage410(d)===s?'current':''}">${s}</span>`).join('')}</div>
-    <p>${escapeHtml(d.status)} · ผู้ดำเนินการ ${escapeHtml(d.currentRole)} · รับทราบ ${+d.ackCount||0}/${+d.recipientCount||0}</p>
-    <button class="primary410">เปิด PDF และเครื่องมือ</button><h3>ประวัติการดำเนินงาน</h3><div role="status" class="skeleton410">กำลังอ่านประวัติ…</div>`;
-  a.querySelector('button').onclick=()=>{$410('detail410').remove();openWorkspace(id,false);};
-  const log=a.querySelector('[role=status]');
-  const labels={UPLOAD_DOCUMENT:'ลงทะเบียนรับ',MERGE_DOCUMENT_PDF:'รวม PDF',STAMP_AND_FORWARD:'เกษียนและส่งต่อ',DISPATCH_DOCUMENT:'จ่ายหนังสือ',ACKNOWLEDGE_DOCUMENT_WITH_SIGNATURE:'ลงนามรับทราบ',ACKNOWLEDGE_LEGACY_DOCUMENT:'รับทราบ',UPDATE_DOCUMENT_RECIPIENTS:'แก้ไขผู้รับ',SYSTEM_ADMIN_EDIT_METADATA:'แก้ไขข้อมูล',SYSTEM_ADMIN_EDIT_STAMP:'แก้ไขตรา',UPLOAD_ATTACHMENT:'เพิ่มไฟล์แนบ'};
-  try{
-    const events=await gasCall('documentHistory410',state.token,id);
-    log.innerHTML=events.map(e=>`<p>${date410(e.at)} · ${escapeHtml(e.by)} · ${escapeHtml(labels[e.action]||e.action)}</p>`).join('')||'ยังไม่มีประวัติ';
-  }catch(e){log.textContent=e.message;}finally{log.className='';}
-}
+
+  function elapsed450(from,to){
+    if(!from||!to)return '—';
+    const n=Math.floor((Date.parse(to)-Date.parse(from))/60000);
+    if(!Number.isFinite(n)||n<0)return '—';
+    return n<1?'น้อยกว่า 1 นาที':[Math.floor(n/1440)+' วัน',Math.floor(n%1440/60)+' ชม.',n%60+' นาที'].filter(v=>!v.startsWith('0 ')).join(' ');
+  }
+  async function detail410(id){
+    const d=findDoc(id);if(!d)return;
+    const node=office410('รายละเอียดและเส้นทางหนังสือ','detail410'),token=state.token;
+    const mode=d.operationMode||'ปกติ',canEdit=isClericalUser()||isDocumentMaintenanceAdmin();
+    const route=mode==='รักษาการ'?'ธุรการ → รองฯ รักษาการ → ธุรการ':mode==='ผู้อำนวยการดำเนินงาน'?'ธุรการ → ผู้อำนวยการ → ธุรการ':'ธุรการ → รองผู้อำนวยการ → ผู้อำนวยการ → ธุรการ';
+    const own=userAck450(d),queued=state.actionDocs.some(item=>item.docId===id);
+    node.innerHTML=`<div class="trail450"><b>เลขรับ ${escapeHtml(d.recvNo)} · ${escapeHtml(date410(d.createdAt))}</b>
+      <h2>${escapeHtml(d.subject)}</h2><p>${escapeHtml(d.fromSender)} · ${escapeHtml(d.documentType||'หนังสือทั่วไป')} · ${escapeHtml(d.priority||'ปกติ')}</p>
+      <div class="ref450">เลขที่หนังสือ <strong>${escapeHtml(d.referenceNo||'ยังไม่ระบุ')}</strong>
+        ${canEdit?'<button data-x="ref">แก้ไขเลขที่</button>':''}</div>
+      <div class="track410">${stages410.map(s=>`<span class="${stage410(d)===s?'current':''}">${s}</span>`).join('')}</div>
+      <div class="route450"><strong>${escapeHtml(d.status)}</strong> · ${escapeHtml(d.currentRole||'—')}<br>${route} · ${escapeHtml(d.dispatchType||'ยังไม่จ่าย')}
+        <div data-age></div></div>
+      <div class="row410"><button data-x="pdf" class="primary410">เปิดอ่าน</button>
+      <button data-x="work">${queued?'ดำเนินการ':'เปิดเครื่องมือ PDF'}</button>
+      ${d.recipientCount?'<button data-x="people">ติดตามผู้รับ '+(+d.ackCount||0)+'/'+(+d.recipientCount)+'</button>':''}
+      ${own&&!own.acknowledgedAt?'<button data-x="sign">ลงชื่อรับทราบ</button>':''}</div>
+      <h3>ประวัติการดำเนินงาน</h3><div role="status">กำลังอ่านประวัติ…</div></div>`;
+    const close=()=>node.closest('.office410')?.remove();
+    node.onclick=async e=>{
+      const key=e.target.closest('[data-x]')?.dataset.x;
+      if(!key)return;
+      if(key==='ref'){
+        const r=await Swal.fire({title:'เลขที่หนังสือจากผู้ส่ง',input:'text',inputValue:d.referenceNo||'',inputAttributes:{maxlength:'140'},showCancelButton:true,cancelButtonText:'กลับ',confirmButtonText:'บันทึก'});
+        if(!r.isConfirmed||!node.isConnected||state.token!==token)return;
+        try{
+          await gasCall('saveReference450',token,id,d.referenceNo||'',r.value||'');
+          if(token!==state.token)return;
+          close();await loadDashboard(true);
+        }catch(error){showError(error)}
+        return;
+      }
+      close();
+      if(key==='pdf')openQuickDocumentViewer(id);
+      if(key==='work')openWorkspace(id,queued);
+      if(key==='people')showAckStatus(id);
+      if(key==='sign')reviewAck450([id],false);
+    };
+    const log=node.querySelector('[role=status]');
+    const labels={UPLOAD_DOCUMENT:'ลงทะเบียนรับ',MERGE_DOCUMENT_PDF:'รวม PDF',STAMP_AND_FORWARD:'เกษียนและส่งต่อ',DISPATCH_DOCUMENT:'จ่ายหนังสือ',ACKNOWLEDGE_DOCUMENT_WITH_SIGNATURE:'ลงนามรับทราบ',ACKNOWLEDGE_LEGACY_DOCUMENT:'รับทราบ',ACKNOWLEDGE_DOCUMENT:'รับทราบ',UPDATE_DOCUMENT_RECIPIENTS:'แก้ไขผู้รับ',SYSTEM_ADMIN_EDIT_METADATA:'แก้ไขข้อมูล',SYSTEM_ADMIN_EDIT_STAMP:'แก้ไขตรา',UPLOAD_ATTACHMENT:'เพิ่มไฟล์แนบ',REMIND450:'เตือนผู้ที่ยังไม่รับทราบ',REFERENCE450:'แก้ไขเลขที่หนังสือ'};
+    try{
+      const events=await gasCall('trail450',token,id);
+      if(!node.isConnected)return;
+      let since=d.status==='รอธุรการประทับตรา'?d.createdAt:null;
+      const history=events.map(e=>{
+        const step=['STAMP_AND_FORWARD','DISPATCH_DOCUMENT','UPLOAD_DOCUMENT'].includes(e.action);
+        const duration=since&&step&&e.action!=='UPLOAD_DOCUMENT'?elapsed450(since,e.at):'';
+        if(step)since=e.at;
+        return `<li><strong>${escapeHtml(labels[e.action]||e.action)}${e.route?' → '+escapeHtml(e.route):''}</strong>
+          <span>${escapeHtml(e.by)}${e.role&&e.role!==e.by?' · '+escapeHtml(e.role):''}</span>
+          <small>${date410(e.at)}${duration?' · ใช้เวลา '+duration:''}</small></li>`;
+      });
+      const waiting=stage410(d)!==stages410[2];
+      if(waiting&&since)node.querySelector('[data-age]').textContent='รอในขั้นตอนนี้ '+elapsed450(since,new Date().toISOString());
+      log.innerHTML=history.length?'<ol>'+history.reverse().join('')+'</ol>':'ยังไม่มีประวัติ';
+    }catch(err){log.textContent=err.message}
+  }
+  async function remind450(d,button){
+    const ids=d.recipients.filter(r=>!r.acknowledgedAt&&r.recipientId).map(r=>r.recipientId);
+    if(!ids.length)return;
+    const token=state.token;
+    const ok=await Swal.fire({title:'เตือนผ่านกล่องงานในระบบ',text:'เลขรับ '+d.recvNo+' · แจ้งเฉพาะผู้ที่ยังไม่รับทราบในเอกสารนี้ สูงสุด '+ids.length+' คน ไม่ส่งเข้ากลุ่ม Telegram',showCancelButton:true,focusCancel:true,confirmButtonText:'ยืนยันแจ้งเตือน',cancelButtonText:'กลับ'});
+    if(!ok.isConfirmed||!button.isConnected||token!==state.token||button.disabled)return;
+    button.disabled=true;
+    try{
+      const result=await gasCall('remindPending450',token,d.docId,ids);
+      if(state.token!==token)return;
+      button.closest('.office410')?.remove();
+      await loadDashboard(true);
+      Swal.fire('ตรวจสอบแล้ว',result.count?'บันทึกการเตือนในระบบสำหรับ '+result.count+' คน':'ไม่มีผู้รับที่ยังต้องเตือน','success');
+    }catch(error){showError(error)}finally{button.disabled=false}
+  }
+
 let refreshOut410Job;
 async function refreshOut410(){
   const panel=$410('out410');

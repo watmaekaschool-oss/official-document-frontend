@@ -217,13 +217,16 @@
     const el=office410('สถานะการรับทราบ','ackDetail410');
     el.innerHTML=`<h3>${escapeHtml(doc.subject)}</h3>
       <div class="summary410"><b>รับทราบแล้ว ${signed} จาก ${rows.length} คน</b>
-      <progress value="${signed}" max="${rows.length||1}"></progress></div>
+      <progress value="${signed}" max="${rows.length||1}"></progress><b>${rows.length?(100*signed/rows.length).toFixed(2):0}%</b>
+      <span>คงเหลือ ${rows.length-signed} คน</span></div>
+      ${isClericalUser()&&rows.length>signed?'<button type="button" class="primary410" id="remind450">เตือนทุกคนที่ยังไม่รับทราบในระบบ</button>':''}
       <div class="row410"><input type="search" aria-label="ค้นหาผู้รับ" placeholder="ค้นหาผู้รับ"><select aria-label="กรองการรับทราบ"><option value="">ทั้งหมด</option><option value="pending">รอรับทราบ</option><option value="signed">รับทราบแล้ว</option></select></div>
       <div class="ackList410" aria-live="polite"></div>`;
+    if(el.querySelector('#remind450'))el.querySelector('#remind450').onclick=e=>remind450(doc,e.currentTarget);
     const input=el.querySelector('input'),select=el.querySelector('select');
     const paint=()=>{
       const filtered=rows.filter(r=>String(r.name||'').includes(input.value.trim())&&(!select.value||select.value===(r.acknowledgedAt?'signed':'pending')));
-      el.querySelector('.ackList410').innerHTML=filtered.map(r=>`<div><b>${escapeHtml(r.name)}</b><span>${r.acknowledgedAt?'รับทราบแล้ว · '+date410(r.acknowledgedAt):'รอรับทราบ'} · ช่อง ${Number(r.signatureSlot)||'—'}</span></div>`).join('')||'<p>ไม่พบผู้รับในรายการนี้</p>';
+      el.querySelector('.ackList410').innerHTML=filtered.map(r=>`<div><b>${escapeHtml(r.name)}</b><span>${r.acknowledgedAt?'รับทราบแล้ว · '+date410(r.acknowledgedAt):'รอรับทราบ · '+elapsed450(r.assignedAt,new Date().toISOString())} · ช่อง ${Number(r.signatureSlot)||'—'}</span></div>`).join('')||'<p>ไม่พบผู้รับในรายการนี้</p>';
     };
     input.oninput=debounce_(paint,100);select.onchange=paint;paint();
   }

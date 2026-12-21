@@ -5,6 +5,7 @@
     overlay.className = 'modal-backdrop wmk-v303-upload-backdrop';
 
     const fileMeta = new Map();
+    const uploadSession=state.token;
 
     const fileKey_ = (file) =>
       `${file.name || ''}|${Number(file.size || 0)}|${Number(file.lastModified || 0)}`;
@@ -46,7 +47,7 @@
         <div class="upload-two-actions wmk-v303-upload-footer"><span class="wmk-v303-upload-footer-note">ตรวจสอบข้อมูลทุกฉบับก่อนนำเข้า</span>
           <button type="button" class="btn btn-muted close-modal">ยกเลิก</button>
           <button id="multi-file-upload-submit" class="btn btn-add-book upload-add-book-blue" type="submit">
-            ＋ เพิ่มหนังสือ
+            + เพิ่มหนังสือ
           </button>
         </div>
       </form>
@@ -67,7 +68,7 @@
     let dragDepth = 0;
     const refreshDropStatus_ = () => {
       const count = input.files?.length || 0;
-      if (dropStatus) dropStatus.textContent = count ? `เลือกแล้ว ${count} ไฟล์ PDF · ลากเพิ่มได้` : 'ยังไม่ได้เลือกไฟล์';
+      if (dropStatus) dropStatus.textContent = count ? `เลือกแล้ว ${count} ไฟล์ PDF · ${([...input.files].reduce((n,f)=>n+f.size,0)/1048576).toFixed(2)} MB · ลากเพิ่มได้` : 'ยังไม่ได้เลือกไฟล์';
       dropZone?.classList.toggle('has-files', count > 0);
     };
     const addFiles_ = (incoming) => {
@@ -139,6 +140,7 @@
         const meta = fileMeta.get(key);
         const subject = card.querySelector('.selected-file-subject');
         const sender = card.querySelector('.selected-file-sender');
+        meta.referenceNo=card.querySelector('.refField450')?.value.trim()||'';
         meta.documentType=card.querySelector('.fileType410')?.value||'หนังสือทั่วไป';
         if (subject) meta.subject = String(subject.value || '').trim();
         if (sender) meta.sender = String(sender.value || '').trim();
@@ -195,9 +197,14 @@
             <span class="selected-file-number">${index + 1}</span>
             <span class="wmk-v305-file-title"><b title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</b>
               <small>${(Number(file.size || 0) / (1024 * 1024)).toFixed(2)} MB · PDF</small></span>
-            <span class="wmk-v305-file-ok" aria-hidden="true">✓</span>
+            <div class="upload450">
+              <button type="button" data-action="preview" title="ดู PDF ก่อนนำเข้า">ดู PDF</button>
+              <button type="button" data-action="up" title="เลื่อนขึ้น" ${index===0?'disabled':''}><svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M8 14V2M2 8l6-6 6 6"/></svg></button>
+              <button type="button" data-action="down" title="เลื่อนลง" ${index===files.length-1?'disabled':''}><svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M8 2v12M2 8l6 6 6-6"/></svg></button>
+              <button type="button" data-action="remove" title="นำไฟล์ออก">นำออก</button></div>
           </header>
           <div class="wmk-v305-file-fields">
+            <label><span>เลขที่หนังสือจากผู้ส่ง</span><input class="input refField450" maxlength="140" placeholder="ถ้ามี" value="${escapeHtml(meta.referenceNo||'')}"></label>
             <label><span>ประเภทหนังสือ</span><input class="input fileType410" maxlength="100" value="${escapeHtml(meta.documentType||'หนังสือทั่วไป')}"></label>
             <label><span>เรื่อง <em>*</em></span>
               <input class="input selected-file-subject" value="${escapeHtml(meta.subject)}" autocomplete="off" required maxlength="1000" aria-label="ชื่อเรื่องไฟล์ที่ ${index + 1}"></label>
@@ -215,12 +222,33 @@
       });
     }
 
+    listHost.addEventListener('click',e=>{
+      const b=e.target.closest('button[data-action]');if(!b||submitBtn.disabled)return;
+      const items=[...input.files],i=[...listHost.querySelectorAll('.selected-file-card')].indexOf(b.closest('.selected-file-card'));
+      if(!items[i])return;
+      const op=b.dataset.action;
+      if(op==='preview'){
+        const url=URL.createObjectURL(items[i].slice(0,items[i].size,'application/pdf'));
+        const tab=window.open(url,'_blank');
+        if(tab)tab.opener=null;
+        else Swal.fire('เปิดตัวอย่างไม่ได้','กรุณาอนุญาตหน้าต่างป๊อปอัปสำหรับเว็บนี้','info');
+        setTimeout(()=>URL.revokeObjectURL(url),120000);return;
+      }
+      syncMetaFromEditors_();
+      const j=i+(op==='up'?-1:1);
+      if(op==='remove')items.splice(i,1);
+      else if(items[j])[items[i],items[j]]=[items[j],items[i]];
+      const data=new DataTransfer();items.forEach(file=>data.items.add(file));
+      input.files=data.files;input.dispatchEvent(new Event('change'));
+    });
     input.onchange = () => { renderSelectedFiles_(); refreshDropStatus_(); const node = overlay.querySelector('#wmk-v303-upload-file-count'); if (node) node.textContent = `${input.files?.length || 0} ไฟล์`; };
     renderSelectedFiles_();
     refreshDropStatus_();
 
     form.onsubmit = async (event) => {
       event.preventDefault();
+      if(form.dataset.busy||uploadSession!==state.token)return;
+      form.dataset.busy='1';
 
       try {
         syncMetaFromEditors_();
@@ -241,7 +269,7 @@
             field?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             throw new Error(`ไฟล์ที่ ${index + 1}: กรุณากรอก${!subject ? 'ชื่อเรื่อง' : 'หน่วยงานผู้ส่ง'}ให้ครบ`);
           }
-          return {file,subject,sender,documentType:meta.documentType};
+          return {file,subject,sender,documentType:meta.documentType,referenceNo:meta.referenceNo};
         });
 
         if (operationMode !== 'normal') {
@@ -270,7 +298,7 @@
             <p>ระบบจะบันทึก PDF แต่ละไฟล์เป็นหนังสือแยกฉบับ และออกเลขรับต่อเนื่องอัตโนมัติ</p>
             <div class="batch-upload-confirm-list">
               ${jobs.slice(0, 10).map((job, index) =>
-                `<div><b>${index + 1}.</b> ${escapeHtml(job.subject)}<br><small>${escapeHtml(job.sender)}</small></div>`
+                `<div><b>${index + 1}.</b> ${escapeHtml(job.subject)}<br><small>${escapeHtml([job.referenceNo,job.sender].filter(Boolean).join(' · '))}</small></div>`
               ).join('')}
               ${jobs.length > 10 ? `<div><b>และอีก ${jobs.length - 10} ฉบับ</b></div>` : ''}
             </div>
@@ -298,6 +326,7 @@
 
         // ทำทีละไฟล์เพื่อให้เลขรับเรียงต่อเนื่อง และไม่ยิง Apps Script/Drive พร้อมกันจนหน่วง
         for (let i = 0; i < jobs.length; i += 1) {
+          if(uploadSession!==state.token||!overlay.isConnected)return;
           const job = jobs[i];
           const textEl = document.getElementById('batch-upload-progress-text');
           const barEl = document.getElementById('ack-all-progress-bar');
@@ -315,7 +344,7 @@
             const result = await uploadFileForm('uploadNewDocument', 'pdfFile', job.file, {
               sessionToken: state.token,
               fromSender: job.sender,
-              subject: job.subject,documentType:job.documentType,
+              subject: job.subject,documentType:job.documentType,referenceNo:job.referenceNo,
               operationMode,
               sourceNames: JSON.stringify([job.file.name]),
             });
@@ -335,7 +364,12 @@
         }
 
         console.info('[WMK perf] upload batch completed (ms)', Math.round(performance.now() - batchStart), 'success', success.length, 'failed', failed.length);
-        overlay.remove();
+        if(uploadSession!==state.token)return;
+        if(failed.length){
+          const retry=new DataTransfer();
+          failed.forEach(item=>retry.items.add(item.job.file));input.files=retry.files;
+          input.dispatchEvent(new Event('change'));
+        }else overlay.remove();
         await loadDashboard(true);
 
         if (!failed.length) {
@@ -354,7 +388,7 @@
 
         Swal.fire({
           icon: 'warning',
-          title: 'เพิ่มหนังสือเสร็จแล้วบางส่วน',
+          title: success.length?'เพิ่มหนังสือเสร็จแล้วบางส่วน':'ยังไม่มีฉบับที่ยืนยันสำเร็จ',
           html: `<div class="text-left">
             <p>สำเร็จ <b>${success.length}</b> ฉบับ / ไม่สำเร็จ <b>${failed.length}</b> ฉบับ</p>
             <div class="batch-upload-failed-list">
@@ -367,7 +401,7 @@
         });
       } catch (error) {
         showError(error);
-      }
+      } finally {delete form.dataset.busy;submitBtn.disabled=false}
     };
   }
 
