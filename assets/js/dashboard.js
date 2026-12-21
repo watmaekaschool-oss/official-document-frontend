@@ -1,6 +1,8 @@
 
   function glyph450(key){
     const icons={
+      bolt:'M14 2 4 14h7l-1 8 10-12h-7z',
+      waiting:'M5 3h14M5 21h14M7 3v4l5 5-5 5v4M17 3v4l-5 5 5 5v4',
       menu:'M3 6h18M3 12h18M3 18h18',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
       action:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 7v5l3 2',
       inbox:'M3 13l3-9h12l3 9v6H3zM3 13h5l2 3h4l2-3h5',
@@ -37,6 +39,24 @@
   function userAck450(d){return d.recipients?.find(r=>r.userId===state.user.userId)}
   function stats450(){
     return navItems450().map(([key,label,docs])=>`<button type="button" data-go-tab="${key}" aria-pressed="${key===state.tab}"><i>${glyph450(key)}</i><span>${label}<b data-count450="${key}">${fmt450(docs.length)}</b></span></button>`).join('');
+  }
+  function refreshShortcuts451(){
+    const docs=state.allDocs,today=bangkokDateParts_(new Date()).key;
+    const dated=docs.filter(d=>(d.createdAt||d.updatedAt)&&bangkokDateParts_(d.createdAt||d.updatedAt)?.key===today).length;
+    const third=normalizedRoleKey()==='ครู'?state.inboxDocs.filter(d=>d.remindedAt).length:docs.filter(d=>d.recipientCount>0&&d.ackCount<d.recipientCount).length;
+    [dated,docs.filter(d=>d.priority==='ด่วน').length,third].forEach((count,i)=>{
+      const badge=$410('quick451-'+i)?.querySelector?.('small');
+      if(badge)badge.textContent=fmt450(count);
+    });
+  }
+  function filterRegister451(status,day=''){
+    const tab=status==='notified'?'inbox':'all';
+    state.tab=tab;
+    const x=desk450();
+    Object.assign(x,{q:'',status,day,fy:'',kind:'',route:'',page:1,top:0,calendar:null,extra:!!day,order:'desc'});
+    state.documentPage=1;state.calendarFilter=null;
+    renderDashboard();
+    $410('list450').scrollTop=x.top=0;
   }
   function choose450(tab,reset=false){
     const list=$410('list450');
@@ -80,6 +100,8 @@
       ${tool('wmk-sidebar-collapse-btn','menu','เมนู','icon450')}
       <div class="brand450"><img src="${SCHOOL_LOGO_URL}" alt=""><div>สารบรรณ <b>WMK</b><small>โรงเรียนวัดแม่กะ</small></div></div>
       <a id="wmk-portal-btn" href="https://wmk-portal.vercel.app/" rel="noopener noreferrer" target="_blank">${glyph450('grid')} WMK Portal</a>
+      <a id="schoolCalendar451" href="https://wmk-cal2.vercel.app/" target="_blank" rel="noopener noreferrer" title="เปิดปฏิทินโรงเรียนในแท็บใหม่">
+        ${glyph450('calendar')}<time id="wmk-clock"><span class="full451"></span><span class="short451"></span><b></b></time></a>
       ${clerk?tool('wmk-worklinks-btn','link','ลิงก์งาน'):''}
       <button type="button" id="wmk-paper-counter" title="สถิติการใช้กระดาษ">${glyph450('leaf')}<span id="wmk-paper-count">— หน้า</span></button>
       ${tool('toggleRail410','bell','แจ้งเตือน','icon450')}
@@ -89,18 +111,18 @@
     <main id="desk450" class="desk450 ${readSidebarCollapsed_()&&!window.matchMedia?.('(max-width:960px)')?.matches?'fold450':''} ${state.tab==='telegram'?'tg450':''}">
       <nav class="side450" aria-label="เมนูหลัก">
         ${tool('wmk-sidebar-home','grid','หน้าแรก')}<p>หนังสือรับ</p>${tabs}
+        <p>ทางลัด</p>
+        ${[['calendar','รับเข้าวันนี้'],['bolt','หนังสือด่วน'],teacher?['bell','มีการเตือนซ้ำ']:['waiting','รับทราบยังไม่ครบ']].map(([icon,label],i)=>`<button class="quick451" type="button" id="quick451-${i}" title="${label}" aria-label="${label}">${glyph450(icon)}<span>${label}</span><small></small></button>`).join('')}
         <p>เครื่องมือ</p>
-        ${!teacher?tool('outMenu410','send','หนังสือส่ง'):''}
         ${clerk?tool('wmk-telegram-tab','bell','แจ้งเตือน Telegram'):''}
         ${tool('wmk-sidebar-download','down','ดาวน์โหลดเอกสาร')}
         <div class="compactNav450">
           ${tool('compactMe450','gear', 'บัญชีของฉัน')}
           ${tool('compactRefresh450','circle','รีเฟรช')}
-          ${tool('compactPortal450','grid','WMK Portal')}
           ${clerk?tool('compactLinks450','link','ลิงก์งาน'):''}
           ${tool('compactPaper450','leaf','สถิติการใช้กระดาษ')}
         </div>
-        <small>WMK SARABAN &nbsp; 4.5.0</small>
+        <small>WMK SARABAN &nbsp; 4.5.1</small>
       </nav>
       <section class="board450" id="list450" data-tab="${state.tab}">
         <div class="intro450"><div><h1>${title}</h1><small id="wmk-sync-indicator">อัปเดตข้อมูลอัตโนมัติ</small></div>
@@ -116,14 +138,18 @@
         <div class="table-wrap"><table aria-label="รายการหนังสือราชการ"><thead><tr><th>เลขรับ / วันที่</th><th>เรื่องและหน่วยงานผู้ส่ง</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead><tbody id="document-tbody"></tbody></table></div>
         <div id="document-pagination" aria-label="แบ่งหน้า"></div></section>
       </section>${rail410()}</main></div>`;
-    document.documentElement.dataset.frontendVersion='v4.5.0';
+    document.documentElement.dataset.frontendVersion='v4.5.1';
+    $410('quick451-0').onclick=()=>filterRegister451('all',bangkokDateParts_(new Date()).key);
+    $410('quick451-1').onclick=()=>filterRegister451('urgent');
+    $410('quick451-2').onclick=()=>filterRegister451(teacher?'notified':'incomplete');
+    refreshShortcuts451();
     mountRail410();updateWmkClock_();
     const logo=root.querySelector?.('.brand450 img');
     if(logo){
       logo.onerror=()=>logo.hidden=true;
       if(logo.complete&&!logo.naturalWidth)logo.hidden=true;
     }
-    for(const [key,target] of Object.entries({Me:'who450',Portal:'wmk-portal-btn',Refresh:'refresh-btn',Paper:'wmk-paper-counter',Links:'wmk-worklinks-btn'})){
+    for(const [key,target] of Object.entries({Me:'who450',Refresh:'refresh-btn',Paper:'wmk-paper-counter',Links:'wmk-worklinks-btn'})){
       const btn=$410('compact'+key+'450');
       if(btn)btn.onclick=()=>{main.classList.remove('menu450');menu.setAttribute('aria-expanded','false');$410(target)?.click()};
     }
@@ -176,6 +202,7 @@
       $410('list450')?.dataset.tab!==state.tab||state.tab==='telegram')return false;
     for(const [key,,docs] of navItems450())root.querySelectorAll('[data-count450="'+key+'"]').forEach(n=>n.textContent=fmt450(docs.length));
     $410('acknowledge-all-btn').hidden=state.tab!=='inbox'||!state.inboxDocs.length;
+    refreshShortcuts451();
     const old=$410('rail410'),opened=old.classList.contains('visible410'),top=old.scrollTop;
     old.outerHTML=rail410();mountRail410();updateWmkClock_();$410('rail410').scrollTop=top;
     if(opened)$410('rail410').classList.add('visible410');

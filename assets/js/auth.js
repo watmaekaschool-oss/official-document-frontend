@@ -129,7 +129,7 @@
       </section>
       <section class="access410" id="login-form">
         <time id="time410"></time><div>
-        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.5.0</span>
+        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.5.1</span>
         <h2 id="system410">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
         <p id="intro410">เลือกชื่อของคุณเพื่อเปิดหน้าทำงาน</p>
         <p id="notice410" hidden></p>
@@ -409,7 +409,6 @@
           } else {
             state.revision=result.revision;
             applyDashboardResponse_(result,job.silent);
-            if(document.querySelector('#out410')) window.refreshOut410?.();
           }
         }
       } while (job.dirty);
@@ -568,9 +567,23 @@
     }, 120);
   }
 
-  function updateWmkClock_() {
-    const node = document.getElementById('wmk-clock');
-    if (node) node.textContent = new Intl.DateTimeFormat('th-TH', {timeZone:'Asia/Bangkok', dateStyle:'full', timeStyle:'short'}).format(new Date());
+  function updateWmkClock_(){
+    const node=document.getElementById('wmk-clock');
+    if(!node)return;
+    const date=new Date(),tz={timeZone:'Asia/Bangkok'};
+    const text=opts=>new Intl.DateTimeFormat('th-TH',{...tz,...opts}).format(date);
+    const full=text({dateStyle:'full'}),short=text({day:'numeric',month:'short',year:'numeric'});
+    const time=text({hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    if(node.querySelector?.('.full451')){
+      node.dateTime=date.toISOString();
+      node.querySelector('.full451').textContent=full;
+      node.querySelector('.short451').textContent=short;
+      node.querySelector('b').textContent=time;
+      node.parentElement.setAttribute('aria-label','เปิดปฏิทินโรงเรียนในแท็บใหม่ '+full+' เวลา '+time);
+      const key=bangkokDateParts_(date).key;
+      if(node.dataset.day&&node.dataset.day!==key)refreshShortcuts451();
+      node.dataset.day=key;
+    }else node.textContent=full+' '+time;
   }
   setInterval(updateWmkClock_, 30000);
 

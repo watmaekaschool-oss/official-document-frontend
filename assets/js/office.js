@@ -13,10 +13,15 @@ function rail410(){
   return `<aside id="rail410" aria-label="ข้อมูลและการแจ้งเตือน">
     <button id="closeRail410">ปิด ×</button>
     <button id="profile410"><strong>${escapeHtml(state.user.name)}</strong><small>${escapeHtml(state.user.role)} · บัญชีของฉัน ↗</small></button>
-    <time id="wmk-clock"></time>
+    <section class="overview451">
+      <h3>สถานะหนังสือรับ <small>${fmt450(state.allDocs.length)} ฉบับ</small></h3>
+      <div class="strip451" aria-hidden="true">${counts.map((n,i)=>`<i class="tone451-${i}" style="flex-grow:${n}"></i>`).join('')}</div>
+      ${stages410.map((s,i)=>`<button type="button" class="stat451 tone451-${i}" data-stage451="${i}" title="ดูหนังสือที่${s}">
+        <i>${glyph450(['inbox','action','acknowledged'][i])}</i><span>${s}</span><strong>${fmt450(counts[i])}</strong><small>${state.allDocs.length?Number((counts[i]*100/state.allDocs.length).toFixed(1)):0}%</small>
+      </button>`).join('')}
+    </section>
     <section><h3>การแจ้งเตือน <em>${pending.length}</em></h3>
     <p>รอดำเนินการ ${state.actionDocs.length} · รอรับทราบ ${state.inboxDocs.length}</p>${links(pending)}</section>
-    <section><h3>สถานะหนังสือรับ</h3>${stages410.map((s,i)=>`<div class="meter410">${s}<b>${counts[i]}</b><progress max="${state.allDocs.length||1}" value="${counts[i]}"></progress></div>`).join('')}</section>
     <section><h3>การเปลี่ยนแปลงล่าสุด</h3>${links(state.allDocs)}</section>
   </aside>`;
 }
@@ -25,9 +30,11 @@ function mountRail410(){
   const show=open=>{rail.classList.toggle('visible410',open);toggle.setAttribute('aria-expanded',String(open));};
   toggle.onclick=()=>show(!rail.classList.contains('visible410'));
   $410('closeRail410').onclick=()=>show(false);
-  rail.onclick=e=>{const id=e.target.closest('[data-detail]')?.dataset.detail;if(id){show(false);detail410(id);}};
+  rail.onclick=e=>{
+    const status=e.target.closest('[data-stage451]');
+    if(status){show(false);filterRegister451(stages410[Number(status.dataset.stage451)]);return;}
+    const id=e.target.closest('[data-detail]')?.dataset.detail;if(id){show(false);detail410(id);}};
   $410('profile410').onclick=()=>{show(false);openSettingsPanel();};
-  if($410('outMenu410'))$410('outMenu410').onclick=openOut410;
 }
 function office410(title,id){
   const panel=document.createElement('div');
@@ -118,78 +125,6 @@ function office410(title,id){
     }catch(error){showError(error)}finally{button.disabled=false}
   }
 
-let refreshOut410Job;
-async function refreshOut410(){
-  const panel=$410('out410');
-  if(!panel)return;
-  if(refreshOut410Job?.panel===panel){refreshOut410Job.again=true;return;}
-  const job=refreshOut410Job={panel};
-  const list=$410('outList410'), q=$410('outQuery410'),filter=$410('outFilter410');
-  try{
-    const docs=await gasCall('listOutgoing410',state.token);
-    if(!panel.isConnected)return;
-    const paint=()=>{
-      const term=q.value.toLowerCase().trim();
-      list.innerHTML=docs.map((d,i)=>{
-        if(filter.value&&d.status!==filter.value||![d.number,d.destination,d.subject,d.details,d.owner,d.date].join(' ').toLowerCase().includes(term))return '';
-        return `<button class="outRow410" data-index="${i}"><small>${escapeHtml(d.number)} · ${escapeHtml(d.date)}</small><strong>${escapeHtml(d.subject)}</strong><span>${escapeHtml(d.destination)} · ${escapeHtml(d.owner)}</span><b>${escapeHtml(d.status)} ↗</b></button>`;
-      }).join('')||'<p>ไม่พบหนังสือส่ง</p>';
-    };
-    q.oninput=debounce_(paint,120);filter.onchange=paint;
-    list.onclick=e=>{const b=e.target.closest('[data-index]');if(b)outForm410(docs[b.dataset.index]);};paint();
-  }catch(e){list.textContent=e.message;}finally{if(job===refreshOut410Job){refreshOut410Job=null;if(job.again)refreshOut410();}}
-}
-function openOut410(){
-  const a=office410('ทะเบียนหนังสือส่ง','out410');
-  a.innerHTML=`<div class="row410"><input type="search" placeholder="ค้นหาเลขที่ เรื่อง หรือปลายทาง" id="outQuery410">
-    <select id="outFilter410"><option value="">ทุกสถานะ</option>${stages410.map(s=>'<option>'+s+'</option>').join('')}</select>
-    <button id="outRefresh410">รีเฟรช</button>${isClericalUser()||isSystemDocumentAdmin()?'<button id="newOut410" class="primary410">+ ลงทะเบียนส่ง</button>':''}</div>
-    <div id="outList410" aria-live="polite"><p class="skeleton410">กำลังโหลดทะเบียน…</p></div>`;
-  $410('outRefresh410').onclick=refreshOut410;
-  if($410('newOut410'))$410('newOut410').onclick=()=>outForm410({});
-  refreshOut410();
-}
-function outForm410(d){
-  const edit=isClericalUser()||isSystemDocumentAdmin();
-  const a=office410(d.number||'ลงทะเบียนส่งใหม่','outEdit410');
-  const requestId=hex410(crypto.getRandomValues(new Uint8Array(16)));
-  a.innerHTML=`<form class="form410"><fieldset ${edit?'':'disabled'}>
-    <label>วันที่<input name="date" type="date" required value="${escapeHtml(d.date||bangkokDateParts_(new Date()).key)}"></label>
-    <label>ถึง<input name="destination" required maxlength="300" value="${escapeHtml(d.destination)}"></label>
-    <label>เรื่อง<input name="subject" required maxlength="500" value="${escapeHtml(d.subject)}"></label>
-    <label>รายละเอียด<textarea name="details" maxlength="4000">${escapeHtml(d.details)}</textarea></label>
-    <label>สถานะ<select name="status">${stages410.map(s=>`<option ${s===d.status?'selected':''}>${s}</option>`).join('')}</select></label>
-    ${edit?'<label>เพิ่ม PDF ได้ครั้งละ 5 ไฟล์ รวม 15 MB<input type="file" multiple accept="application/pdf" name="attachments"></label><button class="primary410">บันทึกหนังสือส่ง</button>':''}
-    </fieldset></form><h3>ไฟล์แนบ</h3>${d.files?.map((f,i)=>`<button class="btn" data-file="${i}">↓ ${escapeHtml(f.name)}</button>`).join('')||'ไม่มีไฟล์แนบ'}
-    <h3>ประวัติ</h3>${d.history?.slice().reverse().map(e=>`<p>${date410(e.at)} · ${escapeHtml(e.by)} · ${escapeHtml(e.action)} · ${escapeHtml(e.status)}</p>`).join('')||'ยังไม่มีประวัติ'}`;
-  a.querySelectorAll('[data-file]').forEach(b=>b.onclick=async()=>{
-    b.disabled=true;
-    try{const f=await gasCall('getOutgoingFile410',state.token,d.id,+b.dataset.file);if(a.isConnected)downloadBase64(f.base64,f.name,f.mimeType);}
-    catch(e){showError(e);}finally{b.disabled=false;}
-  });
-  const form=a.querySelector('form');
-  form.onsubmit=async e=>{
-    e.preventDefault();const btn=form.querySelector('button');if(!edit||btn.disabled)return;
-    const files=[...form.elements.attachments.files];
-    if(files.length>5||files.reduce((n,f)=>n+f.size,0)>15728640)return showError(Error('แนบ PDF ได้ 5 ไฟล์ รวมไม่เกิน 15 MB'));
-    if(!confirm('ยืนยันบันทึกหนังสือส่งหรือไม่'))return;
-    btn.disabled=true;
-    try{
-      const p=Object.fromEntries(new FormData(form));delete p.attachments;
-      p.files=await Promise.all(files.map(f=>new Promise((resolve,reject)=>{
-        const reader=new FileReader();
-        reader.onerror=()=>reject(Error('อ่านไฟล์ไม่สำเร็จ'));
-        reader.onload=()=>resolve({name:f.name,mime:f.type,data:reader.result.split(',')[1]});
-        reader.readAsDataURL(f);
-      })));
-      if(!a.isConnected)return;
-      const saved=await gasCall('saveOutgoing410',state.token,{...p,id:d.id||'',updatedAt:d.updatedAt||'',requestId});
-      if(!a.isConnected)return;
-      $410('outEdit410').remove();notifyDashboardChange_();refreshOut410();
-      Swal.fire({title:'บันทึกแล้ว',text:saved.number,icon:'success'});
-    }catch(err){showError(err);}finally{btn.disabled=false;}
-  };
-}
 async function loginSettings410(content){
   const labels={SCHOOL_NAME:'ชื่อโรงเรียน',SYSTEM_NAME:'ชื่อระบบ',WELCOME_TEXT:'ข้อความต้อนรับ',ANNOUNCEMENT:'ประกาศ',SUPPORT_CONTACT:'ติดต่อผู้ดูแล',VIDEO_ENABLED:'เปิดวิดีโอ',VIDEO_MUTED:'ปิดเสียง',VIDEO_LOOP:'เล่นซ้ำ',SHOW_CLOCK:'นาฬิกา',SHOW_SYSTEM_STATUS:'สถานะระบบ',SHOW_ANNOUNCEMENT:'แสดงประกาศ',LOGIN_LOGO_FILE_ID:'ตราโรงเรียน',LOGIN_VIDEO_FILE_ID:'วิดีโอ MP4',LOGIN_POSTER_FILE_ID:'ภาพสำรอง',LOGIN_FAVICON_FILE_ID:'ไอคอนแท็บ'};
   content.innerHTML='<p class="skeleton410">กำลังโหลดการตั้งค่า…</p>';

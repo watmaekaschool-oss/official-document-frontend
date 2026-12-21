@@ -21,7 +21,7 @@ button:disabled{opacity:.58;cursor:wait}
 .gate410 h2{font-size:clamp(26px,2.5vw,40px);letter-spacing:-.035em}
 #pause410{position:absolute;bottom:20px;right:20px;background:#16171bc4;border-radius:10px;padding:8px 15px}
 .access410>div{width:100%;max-width:490px;margin:auto}
-.access410 time,.access410 footer,.access410 p,.office410 p,#rail410 p,#rail410 small,#rail410 time,.outRow410 small{font-size:14px;color:var(--muted410);line-height:1.7}
+.access410 time,.access410 footer,.access410 p,.office410 p,#rail410 p,#rail410 small,#rail410 time{font-size:14px;color:var(--muted410);line-height:1.7}
 .access410 footer,.row410,.desk410,.office410 header,.track410{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .access410 footer{padding-top:18px;border-top:1px solid var(--line410)}
 .eyebrow410,#feedback410,.desk410 small,#rail410 em,#identity410{color:var(--red410)}
@@ -41,10 +41,9 @@ button:disabled{opacity:.58;cursor:wait}
 #rail410 h3,.office410 h3{font-weight:700;font-size:16px;margin:6px 0}
 #rail410 button{display:block;text-align:left;width:100%;padding:10px 4px;font-size:14px}
 #rail410 small,#rail410 time{display:block;font-size:12px;margin:2px 0}
-#rail410 button:hover,.office410 .outRow410:hover{background:#fff5f6}
+#rail410 button:hover{background:#fff5f6}
 #rail410 em{font-style:normal;float:right}
 #rail410 #closeRail410,#toggleRail410{display:none}
-.meter410{margin-top:14px;font-size:13px}.meter410 b{float:right}.meter410 progress{display:block;width:100%;height:7px;accent-color:var(--red410)}
 #app-root .app-shell .wmk-overview-card{padding:12px;gap:8px;min-width:0}
 #app-root .app-shell .wmk-overview-arrow{display:none}
 #app-root .app-shell .wmk-overview-copy small{white-space:normal}
@@ -60,8 +59,6 @@ button:disabled{opacity:.58;cursor:wait}
 .office410 header{position:sticky;top:0;background:white;z-index:1;border-bottom:1px solid var(--line410);padding:5px 24px}
 .office410 header button{font-size:26px;width:40px}
 .office410 h2{font-size:22px}.office410 article{padding:22px}
-.office410 .outRow410{width:100%;display:grid;text-align:left;margin-top:12px;gap:6px;border:1px solid var(--line410);border-radius:12px;padding:16px}
-.outRow410 b{color:var(--red410);font-size:13px}
 .form410,.form410 fieldset{display:grid;gap:16px;min-width:0;border:0;margin:0;padding:0}
 .form410 label{font-size:14px;font-weight:600;min-width:0}
 .form410 textarea{min-height:90px}
@@ -423,8 +420,6 @@ body .w411 #quick-pdf-scroll,body #workspace-view.w411 #pdf-scroll-area{position
 #wmk450 #rail410 :is(small,time,p){color:var(--muted);font-size:12px}
 #wmk450 #rail410 time{font-size:14px;color:var(--ink);font-weight:600}
 #wmk450 #rail410 em{background:var(--soft);color:var(--red);font-size:13px;border-radius:6px;padding:1px 8px}
-#wmk450 #rail410 .meter410:nth-of-type(1) progress{accent-color:#3c67c7}
-#wmk450 #rail410 .meter410:nth-of-type(2) progress{accent-color:#dc971e}
 #wmk450 .wmk-v10-inline{margin:12px}
 #detail410 .trail450 p,.trail450 small,.trail450 span{color:#536680}
 .trail450 h2{font-size:20px;margin:8px 0}
@@ -533,4 +528,76 @@ body .w411 #quick-pdf-scroll,body #workspace-view.w411 #pdf-scroll-area{position
  #upload-form .wmk-v303-upload-footer .wmk-v303-upload-footer-note{display:none}
  #upload-form .wmk-v303-upload-footer button{min-width:0!important;width:100%!important;padding:9px 4px!important;margin:0!important}
  #upload-form .wmk-v303-upload-files .multi-file-click-list{max-height:none!important;overflow:visible!important}
+}
+/* 4.5.1 — calendar, register shortcuts and status breakdown */
+#wmk450 .bar450{white-space:nowrap;gap:clamp(7px,.65vw,12px)}
+#wmk450 .brand450{margin-right:clamp(0px,1vw,18px)}
+#wmk450 #who450 span{overflow:hidden;text-overflow:ellipsis;max-width:clamp(108px,12vw,238px)}
+#wmk450 #schoolCalendar451{padding-inline:12px;gap:9px;min-width:0}
+#schoolCalendar451 svg{color:#b61639}
+#schoolCalendar451 time{display:flex;align-items:center;gap:10px;font-weight:500}
+#schoolCalendar451 b{border-left:1px solid #dae1ea;padding-left:10px;color:#b61639;font-variant-numeric:tabular-nums}
+#schoolCalendar451 .short451{display:none}
+#wmk450 .side450 p{border-top:1px solid #edf0f4;margin:12px 10px 4px;padding:15px 0 0}
+#wmk450 .side450 button.quick451{font-size:14px;gap:8px}
+#wmk450 .side450 button.quick451 svg{color:#416bc1}
+#wmk450 .side450 #quick451-1 svg{color:#bb6710}
+#wmk450 .side450 #quick451-2 svg{color:#7763ba}
+#wmk450 .side450 button.quick451:hover{background:#f4f6fb}
+#wmk450 #rail410{padding:19px 17px}
+#wmk450 #rail410 .overview451{margin:0;border:none;padding:0}
+#wmk450 #rail410 .overview451 h3{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0}
+#wmk450 #rail410 .overview451 h3 small{font-weight:500;font-size:12px}
+#wmk450 .tone451-0{--c:#4675d3;--tint:#ebf2ff}
+#wmk450 .tone451-1{--c:#df8c18;--tint:#fff4dd}
+#wmk450 .tone451-2{--c:#119671;--tint:#e4f7ef}
+#wmk450 #rail410 .strip451{display:flex;height:10px;overflow:hidden;border-radius:7px;background:#edf0f6;margin:15px 0 10px}
+.strip451 i{flex:0 0 0;background:var(--c)}
+#wmk450 #rail410 button.stat451{display:grid;grid-template-columns:28px minmax(0,1fr) auto 44px;gap:7px;align-items:center;border-radius:9px;padding:7px 2px;font-size:13px;font-weight:500;line-height:1.45;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+#wmk450 #rail410 .stat451 i{display:grid;place-items:center;height:28px;border-radius:8px;color:var(--c);background:var(--tint)}
+#wmk450 #rail410 .stat451 svg{width:16px;height:16px}
+#wmk450 #rail410 .stat451 small{font-size:12px;text-align:right;color:#586982}
+#wmk450 #rail410 .stat451 strong{font-size:14px}
+#wmk450 #rail410 .stat451:hover{background:var(--tint)}
+#wmk450 #rail410 section+section{margin-top:14px}
+@media(max-width:1530px){
+ #wmk450 .bar450{padding-inline:14px;gap:8px}
+ #wmk450 .brand450{margin-right:0}
+ #schoolCalendar451 .full451{display:none}
+ #schoolCalendar451 .short451{display:inline}
+}
+@media(max-width:1320px){
+ #wmk450 #logout-btn span,#wmk450 #who450 span{display:none}
+ #wmk450 .bar450 :is(button,a){padding-inline:8px}
+}
+@media(max-width:1110px){
+ #wmk450 .bar450{padding-inline:9px;gap:5px}
+ #wmk450 #wmk-worklinks-btn span,#wmk450 #who450{display:none}
+ #wmk450 .bar450 :is(button,a){font-size:13px;padding-inline:7px}
+ #wmk450 .brand450{font-size:16px}
+}
+@media(max-width:960px){
+ #wmk450 #wmk-paper-counter{display:none}
+ #wmk450 .compactNav450 #compactPaper450{display:flex}
+ #wmk450 .brand450{margin-right:auto}
+}
+@media(max-width:760px){
+ #wmk450{--bar:101px}
+ #wmk450 .bar450{display:grid;grid-template-columns:34px minmax(0,1fr) repeat(3,34px);grid-template-rows:47px 37px;gap:3px 6px;padding:3px 9px 8px}
+ #wmk450 #wmk-portal-btn,#wmk450 #schoolCalendar451{display:inline-flex;grid-row:2;min-height:32px;justify-self:stretch;font-size:12px;gap:6px;padding:4px 6px}
+ #wmk450 #wmk-portal-btn{grid-column:1/3}
+ #wmk450 #schoolCalendar451{grid-column:3/-1;min-width:max-content;justify-self:end}
+ #wmk450 .bar450{grid-template-columns:34px minmax(0,1fr) minmax(56px,auto) 34px 34px}
+ #wmk450 .bar450 #toggleRail410{grid-column:3;justify-self:end}
+ #wmk450 .bar450 #settings-btn{grid-column:4}
+ #wmk450 .bar450 #logout-btn{grid-column:5}
+ #schoolCalendar451 time{gap:6px}
+ #schoolCalendar451 b{padding-left:6px}
+ #wmk450 .brand450{grid-column:2/4;grid-row:1;justify-self:start}
+ #wmk450 #toggleRail410,#wmk450 #settings-btn,#wmk450 #logout-btn{grid-row:1}
+ #wmk450 .bar450 #wmk-sidebar-collapse-btn{grid-row:1;grid-column:1}
+ #wmk450 .bar450 :is(a,button) svg{width:16px;height:16px}
+}
+@media(max-width:359px){
+ #wmk450 #schoolCalendar451 svg,#wmk450 #wmk-portal-btn svg,#wmk450 .brand450 img{display:none}
 }
