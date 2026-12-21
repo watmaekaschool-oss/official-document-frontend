@@ -131,7 +131,8 @@
           ${settingsNavButton('signature','ลายเซ็นของฉัน','ตรวจสถานะลายเซ็น')}
           ${isAdmin ? `<div class="wmk-settings-nav-group">การจัดการสารบรรณ</div>
           ${isSystemDocumentAdmin()?settingsNavButton('login','หน้าเข้าสู่ระบบ','สื่อและประกาศ',true):''}
-          ${settingsNavButton('users','จัดการผู้ใช้งาน','เปิดชีต Users',true)}
+          ${settingsNavButton('ops49','ศูนย์ควบคุม','กำหนดเวลา ตรารับ ระบบและประวัติ',true)}
+          ${settingsNavButton('users','จัดการผู้ใช้งาน','ผู้ใช้และสิทธิ์',true)}
           ${settingsNavButton('import','ค่าเริ่มต้นการนำเข้า','ผู้ส่งและเส้นทาง',true)}
           ${settingsNavButton('receive','เลขรับและปีทะเบียน','เลขเอกสารถัดไป',true)}
           ${settingsNavButton('system','ตรวจสอบระบบ','สถานะระบบทั้งหมด',true)}
@@ -161,6 +162,12 @@
     },true);
     const renderSection = (sectionId) => {
       activeSection = sectionId;
+      if(sectionId==='ops49'&&isAdmin){
+        overlay.querySelectorAll('[data-settings-section]').forEach(b=>{
+          const on=b.dataset.settingsSection===sectionId;b.classList.toggle('active',on);b.setAttribute('aria-current',on?'page':'false');
+        });
+        content.scrollTop=0;return deskTools49.admin(content);
+      }
       content.scrollTop=0;
       overlay.querySelectorAll('[data-settings-section]').forEach(b=>b.setAttribute('aria-current',b.dataset.settingsSection===sectionId?'page':'false'));
       content.innerHTML = `<div class="wmk-v303-settings-content-wrap"><div class="wmk-v303-settings-breadcrumb">การตั้งค่าระบบ <span>›</span> ${escapeHtml(({account:"บัญชีของฉัน",signature:"ลายเซ็น",users:"จัดการผู้ใช้",import:"ค่าเริ่มต้น",receive:"เลขรับและปีทะเบียน",system:"ตรวจสอบระบบ",worklinks:"ลิงก์งาน",telegram:"Telegram",data:"จัดการข้อมูล"})[sectionId] || "การตั้งค่า")}</div><div class="wmk-v303-settings-card">${settingsSectionMarkup(sectionId, isAdmin)}</div></div>`;
@@ -179,6 +186,9 @@
 
       if (sectionId === 'users') {
         const list = overlay.querySelector('#admin-user-list');
+        if(isSystemDocumentAdmin()){
+          const btn=document.createElement('button');btn.type='button';btn.className='primary410';btn.textContent='เพิ่มหรือแก้ไขบุคลากรและลายเซ็น';btn.onclick=()=>deskTools49.admin(content,'people');list.before(btn);
+        }
         const search = overlay.querySelector('#admin-user-search');
         const filter=overlay.querySelector('#userFilter410');
         const renderAdminUsers = () => {

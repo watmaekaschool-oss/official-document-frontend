@@ -169,6 +169,7 @@
         const key = fileKey_(file);
         if (!fileMeta.has(key)) {
           fileMeta.set(key, {
+            request49:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''),
             subject: subjectFromFileName_(file.name),
             sender: defaultSender,
             expanded: true,
@@ -269,7 +270,7 @@
             field?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             throw new Error(`ไฟล์ที่ ${index + 1}: กรุณากรอก${!subject ? 'ชื่อเรื่อง' : 'หน่วยงานผู้ส่ง'}ให้ครบ`);
           }
-          return {file,subject,sender,documentType:meta.documentType,referenceNo:meta.referenceNo};
+          return {file,subject,sender,request49:meta.request49,documentType:meta.documentType,referenceNo:meta.referenceNo};
         });
 
         if (operationMode !== 'normal') {
@@ -341,10 +342,11 @@
           const fileStart = performance.now();
           try {
             // ไม่ใช้ PDFLib merge ในโหมดนี้: ส่งไฟล์ต้นฉบับตรง เพื่อลด RAM และเพิ่มความเสถียร
+            if(navigator.onLine===false)throw Error('ออฟไลน์ เก็บไฟล์ไว้ให้ลองใหม่');
             const result = await uploadFileForm('uploadNewDocument', 'pdfFile', job.file, {
               sessionToken: state.token,
               fromSender: job.sender,
-              subject: job.subject,documentType:job.documentType,referenceNo:job.referenceNo,
+              request49:job.request49,subject: job.subject,documentType:job.documentType,referenceNo:job.referenceNo,
               operationMode,
               sourceNames: JSON.stringify([job.file.name]),
             });

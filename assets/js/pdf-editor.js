@@ -147,6 +147,7 @@
   }
   async function busy411(ws,fn){
     if(ws.dataset.busy)return;
+    if(navigator.onLine===false)return showError(Error('ไม่พบการเชื่อมต่อ เก็บหน้าต่างนี้ไว้แล้วลองอีกครั้งเมื่อออนไลน์'));
     ws.dataset.busy='1';ws.inert=true;
     try{await fn()}finally{delete ws.dataset.busy;ws.inert=false}
   }
@@ -332,7 +333,7 @@
         </div>`);
     }
     return stampWrapper('stamp-clerk-1', 180, `
-      <div style="width:180px;padding:5px;color:#1254c0;font-size:12px;line-height:1.55"><div style="text-align:center;font-weight:700;font-size:14px">โรงเรียนวัดแม่กะ</div><div>เลขรับที่: <b>${escapeHtml(recvNo)}</b></div><div>วันที่: <b>${new Date().toLocaleDateString('th-TH')}</b></div></div>`) +
+      <div style="box-sizing:border-box;width:180px;padding:5px;color:${state.rules49?.ink||'#1254c0'};border:${state.rules49?.border?'1.5px solid currentColor':'none'};font-size:12px;line-height:1.55;overflow-wrap:anywhere"><div style="text-align:center;font-weight:700;font-size:14px">${escapeHtml(state.rules49?.stamp||'โรงเรียนวัดแม่กะ')}</div><div>เลขรับที่: <b>${escapeHtml(recvNo)}</b></div><div>วันที่: <b>${new Date().toLocaleDateString('th-TH')}</b></div></div>`) +
       stampWrapper('stamp-clerk-2', 245, `
       <div class="clerk-forward-stamp">
         <div>เรียน <b>ผู้อำนวยการโรงเรียนวัดแม่กะ</b></div>

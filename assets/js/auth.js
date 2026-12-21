@@ -1,4 +1,5 @@
   function gasCall(functionName, ...args) {
+    if(navigator.onLine===false&&functionName!=='logout')return Promise.reject(Error('ออฟไลน์ กรุณารอให้เชื่อมต่อแล้วตรวจสถานะก่อนบันทึกอีกครั้ง'));
     const started = performance.now();
     const record = ok => {
       const metrics = window.WMK_RPC_METRICS || (window.WMK_RPC_METRICS = []);
@@ -63,7 +64,7 @@
     if (document.getElementById('workspace-view')) closeWorkspace();
     deferredPaint406_ = false;
     window.resetAcknowledgements_?.();
-    state.desk450=null;state.calendarFilter=null;state.documentPage=1;
+    state.rules49=null;state.desk450=null;state.calendarFilter=null;state.documentPage=1;
     window.Swal?.close();
     document.querySelectorAll('.modal-backdrop,.settings-backdrop,.wmk-worklinks-overlay,.stamp-tool-backdrop,.handwriting-backdrop,.office410').forEach(el=>el.remove());
     state.adminUsers=[];state.allUsers=[];state.revision='';state.handwritingHistory=[];state.handwritingDataUrl='';state.handwritingTarget=null;
@@ -129,7 +130,7 @@
       </section>
       <section class="access410" id="login-form">
         <time id="time410"></time><div>
-        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.5.1</span>
+        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.9.0</span>
         <h2 id="system410">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
         <p id="intro410">เลือกชื่อของคุณเพื่อเปิดหน้าทำงาน</p>
         <p id="notice410" hidden></p>
@@ -178,6 +179,7 @@
       waiting(true);error.textContent='';loading('กำลังเปิดหน้าทำงาน');
       let issued='';
       try{
+        workspaceModules410().catch(()=>{});
         const res=await gasCall('chooseWmkProfile410',menu.listId,slot,webClientInfo_());
         if(!res?.success||!res.token||!res.user)throw Error('เปิดบัญชีไม่ได้ กรุณาลองอีกครั้ง');
         issued=res.token;
@@ -393,7 +395,15 @@
         try {
           const known=job.silent&&!afterWrite&&!job.forceFull&&state.revision&&(state.tab==='telegram'||!deferredPaint406_||document.querySelector('.modal-backdrop,.office410,.settings-backdrop,#workspace-view,.swal2-container,.quick-pdf-viewer'))?state.revision:'';
           const start=performance.now();
-          [result]=await Promise.all([gasCall('getDashboardDocuments', token,known,'wmk450'),workspaceModules410()]);
+          [result]=await Promise.all([gasCall('getDashboardDocuments', token,known,'wmk450','wmk49'),workspaceModules410()]);
+          if(job!==dashboardRequest_||token!==state.token)return;
+          if(result.delta49){
+            const dict=new Map(state.allDocs.map(d=>[d.docId,d]));
+            for(const d of result.allDocs)dict.set(d.docId,d);
+            if(state.revision!==result.delta49.from||result.delta49.order.some(id=>!dict.has(id)))
+              result=await gasCall('getDashboardDocuments',token,'','wmk450','wmk49');
+            else result.allDocs=result.delta49.order.map(id=>dict.get(id));
+          }
           if(!result.unchanged)metric410('dashboard.response',start);
         }
         catch (error) {
@@ -407,8 +417,8 @@
             dashboardLastSyncAt_=Date.now();
             updateDashboardSyncIndicator_('● ตรวจสอบแล้ว '+new Date().toLocaleTimeString('th-TH'));
           } else {
-            state.revision=result.revision;
             applyDashboardResponse_(result,job.silent);
+            state.revision=result.revision;
           }
         }
       } while (job.dirty);
@@ -460,8 +470,9 @@
         result[name]=(result.buckets450[name]||[]).map(id=>all.get(id)).filter(Boolean);
       }
     }
-    const nextSignature = dashboardSignature_(result);
-    const changed = nextSignature !== dashboardDataSignature_ || !state.user;
+    if(result.rules49)state.rules49=result.rules49;
+    const nextSignature = result.buckets450&&result.revision&&result.user?JSON.stringify([result.revision,result.user.userId,result.user.role,result.rules49?.version]):dashboardSignature_(result);
+    const changed = nextSignature !== dashboardDataSignature_ || !state.user || !preserveControls;
     dashboardDataSignature_ = nextSignature;
     const oldQuery = preserveControls ? document.getElementById('search-input')?.value || '' : '';
     const oldFilter = preserveControls ? document.getElementById('doc-filter')?.value || 'all' : 'all';

@@ -132,7 +132,9 @@
     const token = state.token;
     const revision = pdfRevision_(findDoc(docId));
     const cached = quickPdfCache.get(docId);
-    if (cached?.token === token && cached.revision === revision) return Promise.resolve(cached.result);
+    if (cached?.token === token && cached.revision === revision) {
+      quickPdfCache.delete(docId);quickPdfCache.set(docId,cached);return Promise.resolve(cached.result);
+    }
     quickPdfCache.delete(docId);
     const pending = quickPdfPrefetch.get(docId);
     if (pending?.token === token && pending.revision === revision) return pending.promise;
@@ -147,7 +149,7 @@
       if (result.document && pdfRevision_(result.document) !== revision) throw Error('เอกสารเปลี่ยนแปลง กรุณารีเฟรช');
       if (result.document && result.file.base64.length<16000000) {
         quickPdfCache.set(docId, { token, revision, result });
-        while (quickPdfCache.size > QUICK_PDF_CACHE_LIMIT) {
+        while (quickPdfCache.size > QUICK_PDF_CACHE_LIMIT || Array.from(quickPdfCache.values()).reduce((sum,item)=>sum+item.result.file.base64.length,0)>20000000) {
           quickPdfCache.delete(quickPdfCache.keys().next().value);
         }
       }
@@ -159,7 +161,7 @@
   }
 
   function prefetchDocumentFile_(docId) {
-    if (docId) return quickFileRequest_(docId).catch(() => null);
+    if (docId && !navigator.connection?.saveData && navigator.onLine!==false && quickPdfPrefetch.size<2) return quickFileRequest_(docId).catch(() => null);
   }
 
   async function getDocumentFileQuick_(docId) {

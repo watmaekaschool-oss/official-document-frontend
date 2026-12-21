@@ -601,3 +601,66 @@ body .w411 #quick-pdf-scroll,body #workspace-view.w411 #pdf-scroll-area{position
 @media(max-width:359px){
  #wmk450 #schoolCalendar451 svg,#wmk450 #wmk-portal-btn svg,#wmk450 .brand450 img{display:none}
 }
+
+
+/* 4.9 panels share the register's typography and palette. */
+.office410>section.large49{width:min(1130px,100%);max-height:94dvh}
+#tracking49,#report49{z-index:186}
+.ops49{color:#1d2b40;font:15px/1.55 "Sarabun","Noto Sans Thai",sans-serif;text-align:left;min-width:0;overflow-wrap:anywhere}
+.ops49 *{box-sizing:border-box}
+.ops49 [hidden],#print49{display:none!important}
+.ops49 h2,.ops49 h3{color:#182b45;line-height:1.45;font-weight:700}
+.ops49 h3{margin:16px 0 10px;font-size:17px}
+.ops49 p,#export49{font-size:13px;color:#58677e;margin:8px 0}
+.ops49 .line49,.ops49 .tabs49,.ops49 .mini49{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:12px 0}
+.ops49 .line49{margin:5px 0 11px}
+.ops49 .mini49{gap:10px 22px;padding:14px 17px;border-radius:12px;background:#f2f5fa;color:#475571}
+.ops49 .mini49 b{font-size:17px;color:#ae1634}
+.ops49 .task49{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 3px;border-bottom:1px solid #e3e9f0}
+.ops49 .task49>div:first-child{min-width:0;flex:1}
+.ops49 .task49 .line49{margin:0}
+.ops49 .task49 p{margin:3px 0;color:#53667f}
+.ops49 .task49 .meta49{font-size:13px;margin-bottom:5px;color:#66748c}
+.ops49 .task49 .meta49 b,.ops49 .redText49,#wmk450 .when49{color:#b41136}
+.ops49 .level49{font-size:13px;font-weight:600;display:inline-block;border-radius:8px;padding:3px 9px;margin-inline:4px}
+.ops49 .l0{background:#e7f7f0;color:#126b53}.ops49 .l1{background:#edf3ff;color:#214da5}.ops49 .l2{background:#fff1d3;color:#8a4b05}.ops49 .l3{background:#ffeaf0;color:#ad1234}
+.ops49 :is(input,button,select),.office410 .ops49 :is(input,button,select){font:inherit;font-size:14px;min-height:40px;width:auto;max-width:100%;min-width:0;background:white;border:1px solid #dce3ee;padding:8px 12px;border-radius:9px;color:#253550}
+.ops49 :is(input[type=search]){flex:1 1 260px}
+.ops49 button,.office410 .ops49 button{font-weight:600;cursor:pointer}
+.ops49 button:hover,.office410 .ops49 button:hover,.ops49 .tabs49 button[aria-pressed=true]{color:#b71134;background:#fff1f3;border-color:#edabb9}
+.ops49 button.red49,.office410 .ops49 button.red49{background:#bd1537;color:#fff;border-color:#bd1537}
+.ops49 .fields49{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px;margin-bottom:18px}
+.ops49 label{display:grid;font-weight:600;font-size:14px;gap:6px}
+.ops49 label.inline49{display:flex;align-items:center;gap:8px;margin:14px 0}
+.ops49 input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:#bd1537}
+.ops49 #sample49{padding:8px;width:190px;font-size:14px;line-height:1.55}
+.ops49 #preview49{max-width:190px;max-height:90px}
+.ops49 #logo49{height:45px;max-width:96px;object-fit:contain}
+.ops49 .grid49{overflow:auto;max-height:53dvh;border:1px solid #e4e9f1;border-radius:10px}
+.ops49 table,#print49 table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.55}
+.ops49 table{min-width:620px}
+.ops49 :is(td,th),#print49 :is(td,th){text-align:left;vertical-align:top;padding:11px;border-bottom:1px solid #e4e9f1}
+.ops49 th{position:sticky;top:0;background:#f1f5f9;color:#3c506c;white-space:nowrap}
+.ops49 tr:nth-child(even) td{background:#fafbfd}
+.ops49 .grid49 table:has(th:nth-child(8)){min-width:960px}
+.ops49 .grid49 table:has(th:nth-child(8)) td:nth-child(4){min-width:225px}
+@media(max-width:700px){
+ #report49,#tracking49{padding:7px}
+ .office410 article.ops49{padding:12px}
+ .ops49 .task49{display:block}.ops49 .task49 .line49{margin-top:9px}
+ .ops49 .line49>button,.ops49 .tabs49>button{flex:auto}
+}
+@media print{
+ body:has(>#print49)>:not(#print49){display:none!important}
+ body:has(>#print49),html:has(#print49){display:block!important;height:auto!important;overflow:visible!important;background:white!important}
+ body>#print49{display:block!important;text-align:center;font-family:"Sarabun","Noto Sans Thai",sans-serif}
+ #print49 table{font-size:10pt;overflow-wrap:anywhere}
+ #print49 :is(td,th){border:1px solid #98a4b4;padding:5px}
+ #print49 tr{break-inside:avoid}#print49 thead{display:table-header-group}
+}
+
+:is(#report49,#tracking49) .ops49 button{font:600 14px/1.55 "Sarabun","Noto Sans Thai",sans-serif;border:1px solid #dce3ee;background:#fff;color:#253550}
+:is(#report49,#tracking49) .ops49 button:is(:hover,[aria-pressed=true]){color:#b71134;background:#fff1f3;border-color:#edabb9}
+:is(#report49,#tracking49) .ops49 button.red49{background:#bd1537;color:#fff;border-color:#bd1537}
+#report49 .grid49 table:has(th:nth-child(8)) :is(td,th):is(:nth-child(1),:nth-child(2),:nth-child(7),:nth-child(8)){white-space:nowrap}
+

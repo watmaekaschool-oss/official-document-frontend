@@ -1,7 +1,7 @@
 
   function glyph450(key){
     const icons={
-      bolt:'M14 2 4 14h7l-1 8 10-12h-7z',
+      chart:'M3 3v18h18M7 16v-5m5 5V6m5 10V9',bolt:'M14 2 4 14h7l-1 8 10-12h-7z',
       waiting:'M5 3h14M5 21h14M7 3v4l5 5-5 5v4M17 3v4l-5 5 5 5v4',
       menu:'M3 6h18M3 12h18M3 18h18',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
       action:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 7v5l3 2',
@@ -113,6 +113,7 @@
         ${tool('wmk-sidebar-home','grid','หน้าแรก')}<p>หนังสือรับ</p>${tabs}
         <p>ทางลัด</p>
         ${[['calendar','รับเข้าวันนี้'],['bolt','หนังสือด่วน'],teacher?['bell','มีการเตือนซ้ำ']:['waiting','รับทราบยังไม่ครบ']].map(([icon,label],i)=>`<button class="quick451" type="button" id="quick451-${i}" title="${label}" aria-label="${label}">${glyph450(icon)}<span>${label}</span><small></small></button>`).join('')}
+        ${!teacher?tool('tasks49','waiting','ติดตามหนังสือ')+tool('reports49','chart','รายงานสารบรรณ'):''}
         <p>เครื่องมือ</p>
         ${clerk?tool('wmk-telegram-tab','bell','แจ้งเตือน Telegram'):''}
         ${tool('wmk-sidebar-download','down','ดาวน์โหลดเอกสาร')}
@@ -122,7 +123,7 @@
           ${clerk?tool('compactLinks450','link','ลิงก์งาน'):''}
           ${tool('compactPaper450','leaf','สถิติการใช้กระดาษ')}
         </div>
-        <small>WMK SARABAN &nbsp; 4.5.1</small>
+        <small>WMK SARABAN &nbsp; 4.9.0</small>
       </nav>
       <section class="board450" id="list450" data-tab="${state.tab}">
         <div class="intro450"><div><h1>${title}</h1><small id="wmk-sync-indicator">อัปเดตข้อมูลอัตโนมัติ</small></div>
@@ -138,11 +139,15 @@
         <div class="table-wrap"><table aria-label="รายการหนังสือราชการ"><thead><tr><th>เลขรับ / วันที่</th><th>เรื่องและหน่วยงานผู้ส่ง</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead><tbody id="document-tbody"></tbody></table></div>
         <div id="document-pagination" aria-label="แบ่งหน้า"></div></section>
       </section>${rail410()}</main></div>`;
-    document.documentElement.dataset.frontendVersion='v4.5.1';
+    document.documentElement.dataset.frontendVersion='v4.9.0';
     $410('quick451-0').onclick=()=>filterRegister451('all',bangkokDateParts_(new Date()).key);
     $410('quick451-1').onclick=()=>filterRegister451('urgent');
     $410('quick451-2').onclick=()=>filterRegister451(teacher?'notified':'incomplete');
     refreshShortcuts451();
+    if(!teacher){
+      $410('tasks49').onclick=()=>deskTools49.track();
+      $410('reports49').onclick=()=>deskTools49.reports();
+    }
     mountRail410();updateWmkClock_();
     const logo=root.querySelector?.('.brand450 img');
     if(logo){
@@ -450,6 +455,7 @@
     const banner=$410('banner450');
     banner.innerHTML=alerts.length?`<button>${glyph450('bell')} ธุรการเตือนให้รับทราบ ${alerts.length} ฉบับ · ดูรายการ</button>`:'';
     if(banner.firstElementChild)banner.firstElementChild.onclick=()=>{choose450('inbox',true);$410('doc-filter').value='notified';renderDocumentRows()};
+    if(typeof deskTools49!=='undefined')deskTools49.alerts(banner);
     const chip=$410('calendar-active-filter');
     chip.innerHTML=x.calendar?`<button>${escapeHtml(calendarFilterLabel_())} ×</button>`:'';
     if(chip.firstElementChild)chip.firstElementChild.onclick=()=>{state.calendarFilter=x.calendar=null;state.documentPage=1;renderDocumentRows()};
@@ -491,6 +497,7 @@
         <td>${urgent?'<em class="urgent450">ด่วน</em>':''}${d.remindedAt?'<em class="urgent450">เตือนซ้ำ</em>':''}${cmd('detailBtn410 subject450',escapeHtml(d.subject))}
         <small>${d.referenceNo?escapeHtml(d.referenceNo)+' · ':''}${escapeHtml(d.fromSender)} ${d.attachments?.length?' · '+d.attachments.length+' ไฟล์':''}</small>
         ${d.operationMode||d.dispatchMode||d.dispatchType?'<small>'+escapeHtml([d.operationMode,d.dispatchMode||d.dispatchType].filter(Boolean).join(' · '))+'</small>':''}
+        ${d.due49&&!finished?'<small class="when49">ครบกำหนด '+escapeHtml(deskTools49.date(d.due49))+'</small>':''}
         ${stamp?'<small>'+escapeHtml(stamp)+'</small>':''}</td>
         <td><span class="stage450 ${teacher?own?.acknowledgedAt?'done':'':' '+(finished?'done':'')}">${badge}</span>
         ${!total?'<small>'+escapeHtml(d.status)+'</small>':progress}</td>
