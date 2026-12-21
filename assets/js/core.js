@@ -126,7 +126,7 @@
   }
 
   const SCHOOL_LOGO_URL = 'https://i.postimg.cc/k4TFzHPQ/Screenshot-2026-06-16-150410.png';
-  const FRONTEND_BUILD_VERSION = 'v4.9.1';
+  const FRONTEND_BUILD_VERSION = 'v4.9.2';
 
   // v3.0.1: One fixed, accessible school-wide theme. Old local color choices are deliberately ignored.
   const DEFAULT_DISPLAY_SETTINGS = Object.freeze({
@@ -147,6 +147,7 @@
     quickPdfCache.clear();
     quickPdfPrefetch.clear();
     quickSignatureRequests_.clear();
+    clearTimeout(firstDocTimer492_);
     wmkRecordedPageCounts_.clear();
   }
 
@@ -155,32 +156,51 @@
   }
 
   const quickSignatureRequests_=new Map();
-  function ensurePdfSignature491_(docId,result,token,revision){
-    if(result?.signatureDataUrl||!state.user?.signatureConfigured)return Promise.resolve(result);
-    const key=String(docId)+'|'+revision+'|'+token;
-    if(quickSignatureRequests_.has(key))return quickSignatureRequests_.get(key).then(()=>result);
-    const promise=gasCall('getMySignaturePreview',token).then(value=>{
-      if(token!==state.token||revision!==pdfRevision_(findDoc(docId)))throw new Error('เอกสารเปลี่ยนแปลง กรุณาเปิดใหม่');
-      result.signatureDataUrl=value?.dataUrl||'';return result;
-    }).catch(error=>{result.signatureUnavailable=true;console.warn('WMK signature preview unavailable',error?.message||error);return result;})
-      .finally(()=>quickSignatureRequests_.delete(key));
-    quickSignatureRequests_.set(key,promise);return promise;
+  // Coalesce signature requests only within the same signed-in account.
+  function ownInk492_(token){
+    const key=token+'|'+state.user.userId;
+    const old=quickSignatureRequests_.get(key);
+    if(old&&old.until>Date.now())return old.promise;
+    const task={until:Infinity},started=performance.now();
+    task.promise=gasCall('getMySignaturePreview',token).then(data=>{
+      metric410('signature.fetch',started);
+      task.until=Date.now()+60000;
+      if(!data?.dataUrl||token!==state.token)throw Error('signature unavailable');
+      return data.dataUrl;
+    }).catch(()=>{if(quickSignatureRequests_.get(key)===task)quickSignatureRequests_.delete(key);return '';});
+    quickSignatureRequests_.set(key,task);
+    return task.promise;
   }
 
-  function quickFileRequest_(docId,includeSignature=false) {
+  async function quickFileRequest_(docId,includeSignature=false){
+    const token=state.token,doc=findDoc(docId),revision=pdfRevision_(doc);
+    const wantInk=includeSignature&&state.user?.signatureConfigured&&doc?.status!=='รอธุรการจ่ายเรื่องให้ผู้รับ';
+    const file=fetchBytes492_(docId,false);
+    if(!wantInk)return file;
+    return ensurePdfSignature491_(docId,file,token,revision);
+  }
+  async function ensurePdfSignature491_(docId,file,token,revision){
+    const [result,ink]=await Promise.all([file,ownInk492_(token)]);
+    if(token!==state.token||revision!==pdfRevision_(findDoc(docId)))throw Error('กรุณาเปิดเอกสารใหม่');
+    if(!result.permissions?.canStamp)return result;
+    return {...result,signatureDataUrl:ink,signatureUnavailable:!ink};
+  }
+
+  function fetchBytes492_(docId,includeSignature=false){
     const token=state.token,revision=pdfRevision_(findDoc(docId)),startedAt=performance.now();
     const cached=quickPdfCache.get(docId);
     if(cached?.token===token&&cached.revision===revision){
       quickPdfCache.delete(docId);quickPdfCache.set(docId,cached);
-      return includeSignature&&!cached.result.signatureDataUrl?ensurePdfSignature491_(docId,cached.result,token,revision):Promise.resolve(cached.result);
+      metric410('pdf.cache.hit',startedAt);
+      return Promise.resolve(cached.result);
     }
     quickPdfCache.delete(docId);
     const pending=quickPdfPrefetch.get(docId);
     if(pending?.token===token&&pending.revision===revision){
-      return pending.promise.then(result=>includeSignature&&!result.signatureDataUrl?ensurePdfSignature491_(docId,result,token,revision):result);
+      return pending.promise;
     }
     const job={token,revision,includeSignature};quickPdfPrefetch.set(docId,job);
-    job.promise=gasCall('getDocumentFileFast',token,docId,includeSignature).then(result=>{
+    job.promise=gasCall('getDocumentFileFast',token,docId,includeSignature,findDoc(docId)?.row492||null).then(result=>{
       if(token!==state.token||quickPdfPrefetch.get(docId)!==job||revision!==pdfRevision_(findDoc(docId)))throw new Error('เอกสารเปลี่ยนแปลงแล้ว กรุณาเปิดใหม่');
       if(!result?.file?.base64)throw new Error('ไม่พบข้อมูล PDF');
       if(result.document&&pdfRevision_(result.document)!==revision)throw Error('เอกสารเปลี่ยนแปลง กรุณารีเฟรช');
@@ -226,7 +246,27 @@
   }
 
 
-  function primeFirstVisiblePdf_() {} // prefetch only on intent
+  function primeFirstVisiblePdf_() {} // Older dashboard hooks should not prefetch on every refresh.
+  let firstDocTimer492_;
+  function prepareFirst492_(token){
+    clearTimeout(firstDocTimer492_);
+    const tab=state.tab;
+    if(state.pendingDocId||state.deepLinkHandled)return;
+    firstDocTimer492_=setTimeout(()=>{
+      const network=navigator.connection;
+      if(token!==state.token||!token||tab!==state.tab||document.hidden||navigator.onLine===false||
+         network?.saveData||/2g/.test(network?.effectiveType||'')||quickPdfPrefetch.size||quickPdfCache.size||
+         document.querySelector('.w411,.settings-backdrop,.modal-backdrop,.office410,.swal2-container'))return;
+      const row=document.querySelector('tbody tr[data-key] .view-doc-btn')?.closest('tr');
+      const btn=row?.querySelector('.action-doc-btn')||row?.querySelector('.view-doc-btn');
+      if(!btn||!btn.getClientRects().length||btn.getBoundingClientRect().top>innerHeight)return;
+      const id=btn.dataset.docId,editor=btn.classList.contains('action-doc-btn');
+      if(!id||!findDoc(id))return;
+      window.wmkEnsureModules410?.([editor?'pdf-editor':'notifications']).catch(()=>{});
+      // No read receipt until getDocumentFileQuick_ is invoked by the user.
+      prefetchDocumentFile_(id,editor);
+    },650);
+  }
   const root = document.getElementById('app-root');
   const state = {
     token: (()=>{try{return sessionStorage.getItem('officialDocToken')||'';}catch(_){return '';}})(),
@@ -393,6 +433,9 @@
 
   function base64ToUint8Array(base64) {
     const started=performance.now();
+    if(typeof Uint8Array.fromBase64==='function'){
+      const bytes=Uint8Array.fromBase64(base64);metric410('base64.decode',started);return bytes;
+    }
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);

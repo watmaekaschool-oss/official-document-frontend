@@ -38,6 +38,12 @@
         <div><span>ชื่อบัญชีในทะเบียน</span><b>@${escapeHtml(user.username)}</b></div>
         <div><span>งานรอดำเนินการ</span><b>${state.actionDocs.length} ฉบับ</b></div>
         <div><span>รอรับทราบ</span><b>${state.inboxDocs.length} ฉบับ</b></div></div>
+        <details style="margin:16px 0"><summary style="cursor:pointer">เวลาตอบสนองล่าสุด</summary>
+        ${[['pdf.fetch','รับไฟล์ PDF'],['signature.fetch','รับลายเซ็น'],['quick.first','เปิดอ่านจนเห็นหน้าแรก'],['pdf.first','แสดงหน้าแรกในพื้นที่ทำงาน'],['stamp.prepare','เตรียมตราและไฟล์'],['stamp.saved','บันทึกตราเสร็จ']].map(([key,label])=>{
+          const last=(window.WMK_TIMINGS||[]).slice().reverse().find(x=>x.name===key);
+          return '<p>'+label+' · '+(last?(last.ms/1000).toFixed(2)+' วินาที':'—')+'</p>';
+        }).join('')}
+        <small>แต่ละขั้นอาจทำพร้อมกัน เวลารับไฟล์รวมการเตรียมล่วงหน้า</small></details>
         <p class="settings-lead">ติดต่อผู้ดูแลเพื่อแก้ไขข้อมูลทะเบียน ก่อนออกจากเครื่องที่ใช้ร่วมกันให้ออกจากระบบทุกครั้ง</p>
         <button class="btn btn-muted" id="mySignature410">ลายเซ็นของฉัน · ${user.signatureConfigured||user.signatureDataUrl?'ตั้งค่าแล้ว':'ยังไม่ได้ตั้งค่า'} →</button></section>`,
       signature: `<section class="settings-content-section"><h2>ลายเซ็นของฉัน</h2><p class="settings-lead">ลายเซ็นถูกอ่านจาก signatureFileId ในชีต Users</p><div class="settings-signature-card">${signatureHtml}<div><b>${user.signatureConfigured || user.signatureDataUrl ? 'ตั้งค่าลายเซ็นแล้ว' : 'ยังไม่ได้ตั้งค่าลายเซ็น'}</b><p>ผู้ดูแลระบบเป็นผู้เปลี่ยนไฟล์ลายเซ็น เพื่อป้องกันการนำลายเซ็นของบุคคลอื่นมาใช้</p></div></div></section>`,

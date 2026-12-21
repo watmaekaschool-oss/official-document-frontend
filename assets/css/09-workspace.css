@@ -664,3 +664,13 @@ body .w411 #quick-pdf-scroll,body #workspace-view.w411 #pdf-scroll-area{position
 :is(#report49,#tracking49) .ops49 button.red49{background:#bd1537;color:#fff;border-color:#bd1537}
 #report49 .grid49 table:has(th:nth-child(8)) :is(td,th):is(:nth-child(1),:nth-child(2),:nth-child(7),:nth-child(8)){white-space:nowrap}
 
+
+#exec492{margin-top:16px}
+#exec492 h3{margin:16px 0 4px;font-size:1.1rem;color:#182942}
+#exec492 label{display:block;margin-top:14px;font-weight:600}
+#exec492 input{box-sizing:border-box;display:block;width:100%;margin-top:6px;border:1px solid #c7d3e2;border-radius:12px;background:#fff;color:#182942;letter-spacing:.48em;text-align:center;font-size:24px;padding:10px;min-height:50px}
+#exec492 input:focus{outline:3px solid #fce1e6;border-color:#be123c}
+#exec492 #back492{padding:8px 0;color:#b91c3c}
+#exec492 button:disabled{opacity:.55}
+#loginPreview492{display:block;width:min(100%,380px);max-height:260px;background:#18181b;border-radius:12px;margin-top:10px}
+#loginPreview492[hidden]{display:none}

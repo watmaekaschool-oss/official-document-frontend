@@ -123,7 +123,7 @@
           ${clerk?tool('compactLinks450','link','ลิงก์งาน'):''}
           ${tool('compactPaper450','leaf','สถิติการใช้กระดาษ')}
         </div>
-        <small>WMK SARABAN &nbsp; 4.9.1</small>
+        <small>WMK SARABAN &nbsp; 4.9.2</small>
       </nav>
       <section class="board450" id="list450" data-tab="${state.tab}">
         <div class="intro450"><div><h1>${title}</h1><small id="wmk-sync-indicator">อัปเดตข้อมูลอัตโนมัติ</small></div>
@@ -139,7 +139,7 @@
         <div class="table-wrap"><table aria-label="รายการหนังสือราชการ"><thead><tr><th>เลขรับ / วันที่</th><th>เรื่องและหน่วยงานผู้ส่ง</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead><tbody id="document-tbody"></tbody></table></div>
         <div id="document-pagination" aria-label="แบ่งหน้า"></div></section>
       </section>${rail410()}</main></div>`;
-    document.documentElement.dataset.frontendVersion='v4.9.1';
+    document.documentElement.dataset.frontendVersion='v4.9.2';
     $410('quick451-0').onclick=()=>filterRegister451('all',bangkokDateParts_(new Date()).key);
     $410('quick451-1').onclick=()=>filterRegister451('urgent');
     $410('quick451-2').onclick=()=>filterRegister451(teacher?'notified':'incomplete');

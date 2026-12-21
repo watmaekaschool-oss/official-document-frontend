@@ -138,7 +138,7 @@
       </section>
       <section class="access410" id="login-form">
         <time id="time410"></time><div>
-        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.9.1</span>
+        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.9.2</span>
         <h2 id="system410">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
         <p id="intro410">เลือกชื่อของคุณเพื่อเปิดหน้าทำงาน</p>
         <p id="notice410" hidden></p>
@@ -150,6 +150,13 @@
           <div id="people410" role="group" aria-label="รายชื่อบุคลากร"></div>
           <p hidden id="none410">ไม่พบชื่อที่ค้นหา</p>
         </div>
+        <form id="exec492" hidden autocomplete="off">
+          <button id="back492" type="button">← เลือกชื่ออื่น</button>
+          <h3 id="name492"></h3><p id="guide492"></p>
+          <label>รหัส 4 หลัก<input id="pin492" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
+          <label id="confirmRow492">ยืนยันรหัสอีกครั้ง<input id="again492" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
+          <button class="primary410" type="submit" id="submit492"></button>
+        </form>
         <p id="feedback410" role="alert"></p></div>
         <footer><span id="status410">กำลังตรวจสอบการเชื่อมต่อ…</span><span id="help410"></span></footer>
       </section>
@@ -158,18 +165,48 @@
     const box=$410('accounts410'), list=$410('people410'), find=$410('find410'), back=$410('back410');
     const time=()=>{if(gate.isConnected)$410('time410').textContent=new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'full',timeStyle:'medium'});};
     time();loginTimer410=setInterval(time,1000);
-    let busy=false, menu=null;
+    let busy=false, menu=null, picked=null;
+    const panel=$410('exec492'),pin=$410('pin492'),again=$410('again492');
+    const clearPin=()=>{panel.reset();panel.hidden=true;picked=null;};
+    function select492(profile){
+      if(busy)return;
+      if(!profile.pinMode)return openProfile(profile.slot);
+      const first=profile.pinMode==='set';
+      error.textContent='';picked=profile;box.hidden=true;panel.hidden=false;
+      $410('name492').textContent=profile.name+' · '+profile.role;
+      $410('guide492').textContent=first?'เข้าใช้ครั้งแรก กรุณาตั้งรหัสส่วนตัวเป็นตัวเลข 4 หลัก':'กรอกรหัสส่วนตัวเพื่อเข้าสู่ระบบ';
+      $410('confirmRow492').hidden=!first;again.required=first;
+      $410('submit492').textContent=first?'ตั้งรหัสและเข้าสู่ระบบ':'เข้าสู่ระบบ';
+      pin.focus();
+    }
+    $410('back492').onclick=()=>{
+      if(busy)return;
+      clearPin();error.textContent='';box.hidden=false;list.querySelector('button:not([hidden])')?.focus();
+    };
+    for(const field of [pin,again])field.oninput=()=>{
+      field.value=field.value.replace(/[๐-๙]/g,d=>String(d.charCodeAt(0)-3664)).replace(/\D/g,'').slice(0,4);
+      error.textContent='';
+    };
+    panel.onsubmit=e=>{
+      e.preventDefault();if(busy||!picked)return;
+      const first=picked.pinMode==='set';
+      if(first&&again.value!==pin.value){error.textContent='รหัสทั้งสองช่องไม่ตรงกัน';again.value='';again.focus();return;}
+      const proof={mode:picked.pinMode,pin:pin.value,confirm:first?again.value:''};
+      panel.reset();openProfile(picked.slot,proof);
+    };
     const waiting=value=>{
+      pin.disabled=again.disabled=$410('submit492').disabled=$410('back492').disabled=value;
       busy=value; choose.disabled=back.disabled=find.disabled=value;
       list.querySelectorAll('button').forEach(el=>el.disabled=value);
     };
     function startOver(message){
-      menu=null;list.replaceChildren();find.value='';box.hidden=true;
+      clearPin();menu=null;list.replaceChildren();find.value='';box.hidden=true;
       waiting(false);choose.hidden=false;error.textContent=message;
       choose.textContent=message?'โหลดรายชื่อใหม่':'เข้าสู่ระบบ →';
       gate.removeAttribute('aria-busy');choose.focus();
     }
-    loginCleanup410=()=>{menu=null;};
+    loginCleanup410=()=>{clearPin();menu=null;const video=gate.closest('.gate410')?.querySelector('video');
+      if(video){video.pause();video.removeAttribute('src');video.load();}};
     back.onclick=()=>{if(!busy)startOver('');};
     const filter=()=>{
       const pattern=find.value.trim().toLowerCase();let matches=0;
@@ -182,12 +219,12 @@
     };
     find.oninput=filter;
     find.onkeydown=e=>{if(e.key==='ArrowDown')list.querySelector('button:not([hidden])')?.focus();};
-    async function openProfile(slot) {
+    async function openProfile(slot,proof=null) {
       if(busy||!menu||!gate.isConnected)return;
       const loginStarted=performance.now();waiting(true);error.textContent='';loading('กำลังเปิดหน้าทำงาน');
       let issued='';
       try{
-        const res=await gasCall('chooseWmkProfile410',menu.listId,slot,webClientInfo_());
+        const res=await gasCall('chooseWmkProfile410',menu.listId,slot,webClientInfo_(),proof);
         if(!res?.success||!res.token||!res.user)throw Error('เปิดบัญชีไม่ได้ กรุณาลองอีกครั้ง');
         metric410('login.select',loginStarted);issued=res.token;
         if(!gate.isConnected){gasCall('logout',issued).catch(()=>{});return;}
@@ -202,6 +239,9 @@
           if(state.token===issued)clearSession(false);
         }
         const feedback=$410('feedback410');
+        if(gate.isConnected&&picked&&!issued&&/รหัสไม่ถูกต้อง|กรอกรหัสผิดครบ/.test(err.message)){
+          waiting(false);error.textContent=err.message;pin.focus();return;
+        }
         if(gate.isConnected)startOver(err.message||'กรุณาโหลดรายชื่ออีกครั้ง');
         else if(feedback)feedback.textContent=err.message||'กรุณาลองใหม่';
       }
@@ -222,7 +262,7 @@
           name.textContent=profile.name;
           role.textContent=[profile.role,profile.hint].filter(Boolean).join(' · ');
           arrow.textContent='›';arrow.setAttribute('aria-hidden','true');
-          b.append(name,role,arrow);b.onclick=()=>openProfile(profile.slot);frag.append(b);
+          b.append(name,role,arrow);b.onclick=()=>select492(profile);frag.append(b);
         }
         list.replaceChildren(frag);
         waiting(false);choose.hidden=true;box.hidden=false;find.hidden=menu.profiles.length<6;
@@ -245,7 +285,7 @@
       const applyMedia=(key,id,file)=>{
         if(!file||!gate.isConnected)return;
         try{
-          const data=Uint8Array.from(atob(file.data),ch=>ch.charCodeAt(0));
+          const data=base64ToUint8Array(file.data);
           const url=URL.createObjectURL(new Blob([data],{type:file.mime}));mediaUrls410.push(url);
           if(id==='icon'){
             const icon=document.querySelector('link[rel=icon]')||document.createElement('link');
@@ -270,15 +310,15 @@
       }).catch(()=>{});
       if(cfg.VIDEO_ENABLED&&Array.isArray(cfg.media)&&cfg.media.includes('LOGIN_VIDEO_FILE_ID')){
         const loadVideo=()=>{
-          if(!gate.isConnected||!box.hidden)return;
+          if(!gate.isConnected||busy||state.token)return;
           gasCall('getLoginMedia','LOGIN_VIDEO_FILE_ID').then(file=>applyMedia('LOGIN_VIDEO_FILE_ID','video410',file)).catch(()=>{});
         };
-        if('requestIdleCallback' in window)window.requestIdleCallback(()=>{loginVideoTimer410=setTimeout(loadVideo,1200);},{timeout:5000});
-        else loginVideoTimer410=setTimeout(loadVideo,4500);
+        loginVideoTimer410=setTimeout(loadVideo,150);
       }
     }).catch(()=>{if(gate.isConnected)$410('status410').textContent='โหลดการตั้งค่าไม่ได้ • ลองเข้าสู่ระบบอีกครั้ง';});
   }
 
+  function pickedPin492_(){const f=document.getElementById('exec492');return !!f&&!f.hidden;}
   let sessionChannel_ = null;
   let pendingSessionShare_ = null;
   const hex410=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
@@ -319,7 +359,7 @@
       if (!state.token) {
         renderLogin();
         const shared = await requestSharedSession_();
-        if (!shared || state.token || !document.getElementById('login-form') || document.getElementById('login-form').hasAttribute('aria-busy')) return;
+        if (!shared || pickedPin492_() || state.token || !document.getElementById('login-form') || document.getElementById('login-form').hasAttribute('aria-busy')) return;
         state.token = shared;
       }
 
@@ -609,6 +649,7 @@
     await requestDashboard_(false,afterWrite);
     if(!token||state.token!==token)return;
     metric410('dashboard.ready',dashboardStarted);
+    if(!afterWrite&&typeof prepareFirst492_==='function')prepareFirst492_(token);
     maybeOpenDeepLinkedDocument_();
     startDashboardSync_();
     if (!state.appSettings && (isClericalUser()||isSystemDocumentAdmin()) && !state.appSettingsPromise) {

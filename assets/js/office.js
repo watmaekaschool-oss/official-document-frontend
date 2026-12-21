@@ -151,16 +151,41 @@ async function loginSettings410(content){
   try{
     const data=await gasCall('getLoginAdmin',state.token);
     if(!node.isConnected)return;
-    content.innerHTML=`<h2>หน้าเข้าสู่ระบบ</h2><form class="form410">
+    content.innerHTML=`<h2>หน้าเข้าสู่ระบบ</h2><form class="form410" id="loginMedia492">
       <p>ข้อมูลและสื่อจะแสดงก่อนเข้าสู่ระบบ ใช้เฉพาะสื่อประชาสัมพันธ์</p>
       ${Object.entries(labels).map(([k,title])=>{
         const v=data[k],video=k.includes('VIDEO'),size=video?'12 MB':k.includes('FAVICON')?'256 KB':'2 MB';
         if(k.endsWith('_FILE_ID'))return `<div><label>${title} · ${size}<input type="file" name="${k}" accept="${video?'video/mp4':'image/png,image/jpeg,image/webp'}"></label>${v?`<label><input type="checkbox" name="remove_${k}" value="yes"> ยกเลิกการแสดงไฟล์เดิม</label>`:''}</div>`;
         return typeof v==='boolean'?`<label><input type="checkbox" value="yes" name="${k}" ${v?'checked':''}> ${title}</label>`:`<label>${title}<input maxlength="500" name="${k}" value="${escapeHtml(v)}" ${k.endsWith('_NAME')?'required':''}></label>`;
       }).join('')}<input type="hidden" name="sessionToken"><button class="primary410">บันทึกการตั้งค่า</button></form>`;
-    const form=content.querySelector('form');
+    const form=content.querySelector('#loginMedia492');
+    const input=form.elements.LOGIN_VIDEO_FILE_ID;
+    const preview=document.createElement('video'),note=document.createElement('p');
+    preview.id='loginPreview492';preview.controls=true;preview.playsInline=true;preview.muted=true;preview.hidden=true;
+    note.textContent='เลือก MP4 ไม่เกิน 12 MB เพื่อดูตัวอย่างก่อนบันทึก แนะนำ H.264';
+    input.closest('div').append(note,preview);
+    let objectUrl='';
+    const releaseVideo=()=>{
+      if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl='';}
+      preview.pause();preview.removeAttribute('src');preview.hidden=true;
+    };
+    const watcher=new MutationObserver(()=>{if(!form.isConnected){watcher.disconnect();releaseVideo();}});
+    watcher.observe(document.body,{childList:true,subtree:true});
+    input.onchange=()=>{
+      releaseVideo();input.setCustomValidity('');note.textContent='';
+      const f=input.files[0];if(!f)return;
+      if(!f.size||f.type!=='video/mp4'||f.size>12*1048576){
+        note.textContent='กรุณาเลือกไฟล์ MP4 ขนาดไม่เกิน 12 MB';input.setCustomValidity(note.textContent);input.reportValidity();return;
+      }
+      note.textContent=f.name+' · '+(f.size/1048576).toFixed(2)+' MB';
+      form.elements.VIDEO_ENABLED.checked=true;
+      if(form.elements.remove_LOGIN_VIDEO_FILE_ID)form.elements.remove_LOGIN_VIDEO_FILE_ID.checked=false;
+      preview.onerror=()=>{if(objectUrl)note.textContent='เล่นคลิปนี้ไม่ได้ กรุณาตรวจไฟล์ MP4 และลองเข้ารหัสแบบ H.264';};
+      preview.src=objectUrl=URL.createObjectURL(f);preview.hidden=false;
+    };
     form.onsubmit=async e=>{
       e.preventDefault();const b=form.querySelector('button');
+      if(!form.reportValidity())return;
       if(b.disabled||!confirm('ยืนยันการแสดงข้อมูลและสื่อเหล่านี้ต่อผู้ที่ยังไม่ได้เข้าสู่ระบบหรือไม่'))return;
       b.disabled=true;form.elements.sessionToken.value=state.token;
       try{

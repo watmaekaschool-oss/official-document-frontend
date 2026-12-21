@@ -163,7 +163,11 @@
       const [, result] = await Promise.all([window.wmkEnsureLibraries(['pdfjs']), getDocumentFileQuick_(docId,true)]);
       if (state.token !== session || document.querySelector(".w411")) return;
       if (!result?.file?.base64) throw new Error('ไม่พบข้อมูล PDF');
-      if(state.user){if(result.signatureDataUrl)state.user.signatureDataUrl=result.signatureDataUrl;else if(result.signatureUnavailable)state.user.signatureDataUrl='';}
+      if(state.user)state.user.signatureDataUrl=result.signatureDataUrl||'';
+      if(result.permissions?.canStamp&&result.signatureUnavailable)
+        throw Error('โหลดลายเซ็นไม่สำเร็จ กรุณาเปิดอีกครั้งก่อนประทับตรา');
+      if((result.permissions?.canStamp||result.permissions?.canDispatch)&&!navigator.connection?.saveData)
+        window.wmkEnsureLibraries(['pdfLib','html2canvas']).catch(()=>{});
       state.currentDoc = { ...doc, ...result.document };
       state.currentPermissions = result.permissions || {
         role: normalizedRoleKey(),
@@ -989,6 +993,8 @@
       // Reflow once after replacing controls.
       void clone.offsetHeight;
       return await html2canvas(clone, {
+        // The standalone stamp is the only body subtree needed for this PNG.
+        ignoreElements:el=>el.parentElement===document.body&&el!==clone&&!['STYLE','LINK'].includes(el.tagName),
         backgroundColor: null,
         scale: captureScale,
         useCORS: true,
@@ -1070,9 +1076,27 @@
   }
 
 
+  async function embedStamp492_(pdf,canvas){
+    if(!canvas.toBlob)return pdf.embedPng(canvas.toDataURL('image/png'));
+    const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(!png)throw Error('ไม่สามารถสร้างภาพตราได้');
+    return pdf.embedPng(await png.arrayBuffer());
+  }
+
+  async function encodePdf492_(pdf){
+    const bytes=await pdf.save();
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result.split(',')[1]);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsDataURL(new Blob([bytes],{type:'application/pdf'}));
+    });
+  }
+
   async function saveAndStamp() {
     const adminEditOnly=state.currentPermissions?.adminEditOnly===true;
     if(!await approveStamp450(adminEditOnly))return;
+    const saveStart492=performance.now();
     loading(adminEditOnly ? 'กำลังบันทึกการแก้ไขตรา...' : 'กำลังประทับตราทุกหน้าที่เลือกและส่งต่อ...');
     try {
       await window.wmkEnsureLibraries(['pdfLib', 'html2canvas']);
@@ -1112,7 +1136,7 @@
         );
 
         const capture = await captureStampAtNativeResolution(stamp, stampCaptureScale);
-        const image = await pdfDoc.embedPng(capture.toDataURL('image/png'));
+        const image = await embedStamp492_(pdfDoc,capture);
         // Translate visual canvas corners back into PDF coordinates. The lower-left
         // corner is the image anchor; the lower-right determines its orientation.
         const x0 = localX * viewport.width / pageRect.width;
@@ -1132,17 +1156,23 @@
         stamp.dataset.pageIndex = String(pageIndex);
       }
 
-      const base64 = await pdfDoc.saveAsBase64();
+      const base64 = await encodePdf492_(pdfDoc);
       const stampMeta = collectStampMeta();
-      const result = await gasCall('saveStampedDocument', state.token, {
+      metric410('stamp.prepare',saveStart492);
+      const saveToken492=state.token,saveId492=state.currentDoc.docId;
+      const result = await gasCall('saveStampedDocument', saveToken492, {
         docId: state.currentDoc.docId,
         expectedFileId: state.currentDoc.currentFileId,
         base64,
         stampMeta,
       });
-      quickPdfCache.delete(state.currentDoc.docId);
-      closeWorkspace();
-      await loadDashboard(true);
+      if(saveToken492!==state.token)return;
+      quickPdfCache.delete(saveId492);
+      metric410('stamp.saved',saveStart492);
+      if(state.currentDoc?.docId===saveId492)closeWorkspace();
+      void loadDashboard(true).catch(()=>{
+        if(saveToken492===state.token)Swal.fire('บันทึกตราแล้ว','กรุณารีเฟรชทะเบียนเพื่อดูสถานะล่าสุด','warning');
+      });
       Swal.fire(
         'สำเร็จ',
         adminEditOnly
@@ -1342,9 +1372,9 @@
       slot:+target.dataset.ackTarget,pageIndex,...pdfRect410(target.getBoundingClientRect(),pageRect,viewport)
     }));
     const capture=await captureStampAtNativeResolution(stamp,Math.min(6,Math.sqrt(12000000/(stamp.dataset.baseWidth*stamp.dataset.baseHeight))));
-    const image=await pdfDoc.embedPng(capture.toDataURL('image/png'));
+    const image=await embedStamp492_(pdfDoc,capture);
     page.drawImage(image,{x:box.x,y:box.y,width:box.width,height:box.height,rotate:PDFLib.degrees(box.angle)});
-    return {base64:await pdfDoc.saveAsBase64(),acknowledgementBox:{pageIndex,capacity:slots.length,slots,box}};
+    return {base64:await encodePdf492_(pdfDoc),acknowledgementBox:{pageIndex,capacity:slots.length,slots,box}};
   }
 
   async function loadDispatchUsers(users) {
