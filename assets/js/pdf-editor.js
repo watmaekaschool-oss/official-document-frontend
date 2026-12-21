@@ -66,56 +66,101 @@
     return {x:a[0],y:a[1],width:Math.hypot(b[0]-a[0],b[1]-a[1]),height:Math.hypot(c[0]-a[0],c[1]-a[1]),
       angle:Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI)};
   }
-  function thumb410(view){
-    const canvas=view.thumb;
-    if(!canvas||!view.canvas.width)return;
-    canvas.width=110;canvas.height=Math.max(1,Math.round(110*view.viewport.height/view.viewport.width));
-    canvas.getContext('2d').drawImage(view.canvas,0,0,canvas.width,canvas.height);
+
+  function suggest411(stamp){
+    if(!stamp)return;
+    const i=+stamp.dataset.pageIndex||0,v=state.pdfPageViews[i];
+    if(!v?.rendered){stamp.scrollIntoView({block:'center'});return Swal.fire('รอให้หน้าเอกสารชัดก่อน','แล้วกดหาที่ว่างอีกครั้ง','info')}
+    // Downsample the current page in memory. Summed-area table for dark pixels.
+    const rect=v.canvas.getBoundingClientRect(),box=stamp.getBoundingClientRect();
+    const c=document.createElement('canvas'),ratio=500/Math.max(rect.width,rect.height);
+    const w=c.width=Math.ceil(rect.width*ratio),h=c.height=Math.ceil(rect.height*ratio);
+    const ctx=c.getContext('2d');ctx.drawImage(v.canvas,0,0,w,h);
+    document.querySelectorAll('.draggable-stamp').forEach(s=>{
+      if(s===stamp)return;const r=s.getBoundingClientRect();
+      ctx.fillRect((r.left-rect.left)*ratio,(r.top-rect.top)*ratio,r.width*ratio,r.height*ratio);
+    });
+    const data=ctx.getImageData(0,0,w,h).data,stride=w+1,ink=new Int32Array(stride*(h+1));
+    for(let y=1;y<=h;y++){
+      let row=0;
+      for(let x=1;x<=w;x++){
+        const k=((y-1)*w+x-1)*4;
+        if(Math.min(data[k],data[k+1],data[k+2])<223)row++;
+        ink[y*stride+x]=ink[(y-1)*stride+x]+row;
+      }
+    }
+    const bw=Math.ceil(box.width*ratio)+6,bh=Math.ceil(box.height*ratio)+6;
+    let best=null,cost=Infinity;
+    for(let y=3;y+bh<=h-3;y+=2)for(let x=3;x+bw<=w-3;x+=2){
+      const a=y*stride+x,b=a+bh*stride;
+      if(ink[b+bw]-ink[a+bw]-ink[b]+ink[a])continue;
+      const diff=Math.hypot(x-(box.left-rect.left)*ratio,y-(box.top-rect.top)*ratio);
+      if(diff<cost){best={id:stamp.id,pageIndex:i,xRatio:(x+3)/w,yRatio:(y+3)/h};cost=diff}
+    }
+    if(!best)return Swal.fire('ไม่พบพื้นที่ว่างพอในหน้านี้','ลองย่อกล่อง หรือย้ายไปหน้าอื่นแล้วหาที่ว่างอีกครั้ง','info');
+    stamp.dataset.anchor='manual';restoreStampPlacements([best]);selectStamp(stamp);savePlacement410();
+    stamp.scrollIntoView({block:'center',inline:'nearest'});
   }
   function controls410(){
-    const page=$410('page410');
+    const ws=$410('workspace-view'),page=$410('page410');
+    const target=()=>state.selectedStamp||$410('acknowledgement-box-stamp')||ws.querySelector('.draggable-stamp');
     page.onchange=()=>{
-      const index=+page.value,view=state.pdfPageViews[index],stamp=state.selectedStamp||$410('acknowledgement-box-stamp');
-      if(!view)return;
-      if(stamp){
-        const prior=captureStampPlacements().find(p=>p.id===stamp.id);
-        if(stamp.dataset.anchor==='bottom'||stamp.dataset.anchor==='right')anchor410(stamp,index,stamp.dataset.anchor);
-        else if(prior){restoreStampPlacements([{...prior,pageIndex:index}]);updateStampPageTarget(stamp);}
-        savePlacement410();
-      }
-      (stamp||view.shell).scrollIntoView({block:'center'});
+      const index=+page.value,stamp=target();
+      if(!stamp||!state.pdfPageViews[index])return;
+      const prior=captureStampPlacements().find(p=>p.id===stamp.id);
+      if(['bottom','right'].includes(stamp.dataset.anchor))anchor410(stamp,index,stamp.dataset.anchor);
+      else if(prior)restoreStampPlacements([{...prior,pageIndex:index}]);
+      selectStamp(stamp);savePlacement410();stamp.scrollIntoView({block:'center'});
     };
     $410('preview410').onclick=e=>{
-      const on=$410('workspace-view').classList.toggle('preview410');
-      e.currentTarget.textContent=on?'กลับไปแก้ไข':'ดูตัวอย่าง';
+      const on=ws.classList.toggle('preview410');
+      ws.classList.remove('panel411');
+      const label=on?'กลับไปแก้ไข':'ดูตัวอย่าง';
+      e.currentTarget.innerHTML=icon411(on?'pen':'eye')+'<span>'+label+'</span>';
+      e.currentTarget.title=label;e.currentTarget.setAttribute('aria-label',label);
+      e.currentTarget.setAttribute('aria-pressed',String(on));
       $410('dispatch-panel')?.classList.toggle('hide410',on);
+      ws.querySelectorAll('.draggable-stamp').forEach(s=>s.inert=on);
+      $410('stamp-tool-menu')?.remove();
     };
     $410('reset410')?.addEventListener('click',()=>{
-      const box=$410('acknowledgement-box-stamp');
-      if(!box)return;
-      box.dataset.scale='1';anchor410(box,0,'bottom');selectStamp(box);savePlacement410();
-      box.scrollIntoView({block:'center'});
+      const box=$410('acknowledgement-box-stamp');if(!box)return;
+      box.dataset.scale='1';anchor410(box,0,'bottom');selectStamp(box);savePlacement410();box.scrollIntoView({block:'center'});
     });
-    $410('thumbs410').onclick=e=>{
-      const b=e.target.closest('[data-jump]');
-      if(b)state.pdfPageViews[+b.dataset.jump]?.shell.scrollIntoView({block:'start'});
-    };
+    $410('suggest411').onclick=()=>suggest411(target());
+    $410('locate411').onclick=()=>{const s=target();if(s){selectStamp(s);s.scrollIntoView({block:'center',inline:'nearest'})}};
+    $410('panelToggle411')?.addEventListener('click',()=>{
+      if(!ws.classList.contains('noRail411'))$410('nav411').click();
+      ws.classList.toggle('panel411');
+    });
   }
   function count410(){
     const type=document.querySelector('input[name="dispatch-type"]:checked')?.value;
-    const count=type==='บางคน'?document.querySelectorAll('.dispatch-user:checked').length:
-      !type||type==='ยุติเรื่อง'?0:acknowledgementRecipientCapacity_();
-    $410('count410').textContent='เลือกแล้ว '+count+' คน';
+    const finish=type==='ยุติเรื่อง',count=type&&!finish?acknowledgementRecipientCapacity_():0;
+    $410('count410').textContent=finish?'เก็บเข้าแฟ้มโดยไม่ส่งต่อ':type?'ผู้รับ '+count+' คน':'ยังไม่ได้เลือกผู้รับ';
+    const submit=$410('dispatch-submit');
+    submit.disabled=!finish&&!count||!!$410('workspace-view').dataset.busy;
+    submit.innerHTML=icon411(finish?'archive':'send')+(finish?'ยืนยันยุติเรื่อง':'ตรวจสอบและส่งเรื่อง');
+    $410('panelToggle411').querySelector('span').textContent=finish?'ยุติเรื่อง':count?'ผู้รับ '+count+' คน':'จ่ายหนังสือ';
+    if(!state.currentPermissions.canStamp)$410('stamp411').hidden=!count;
     return count;
   }
+  async function busy411(ws,fn){
+    if(ws.dataset.busy)return;
+    ws.dataset.busy='1';ws.inert=true;
+    try{await fn()}finally{delete ws.dataset.busy;ws.inert=false}
+  }
+
   async function openWorkspace(docId, requestedAction) {
+    if(document.querySelector(".w411"))return;
+    let owningWorkspace;
     const doc = findDoc(docId);
     state.pdfStart=performance.now();
     loading('กำลังโหลด PDF...');
     try {
       const session = state.token;
       const [, result] = await Promise.all([window.wmkEnsureLibraries(['pdfjs']), getDocumentFileQuick_(docId)]);
-      if (state.token !== session) return;
+      if (state.token !== session || document.querySelector(".w411")) return;
       if (!result?.file?.base64) throw new Error('ไม่พบข้อมูล PDF');
       state.currentDoc = { ...doc, ...result.document };
       state.currentPermissions = result.permissions || {
@@ -148,8 +193,10 @@
       renderWorkspace();
       const dispatchControls = [...document.querySelectorAll('input[name="dispatch-type"]')];
       dispatchControls.forEach(input => { input.disabled = true; });
-      const ws=$410('workspace-view');
+      const ws=owningWorkspace=$410('workspace-view');
       ws.querySelectorAll('#zoom-in,#zoom-out,#save-stamp,#page410').forEach(b=>b.disabled=true);
+      const usersReady=state.currentPermissions.canDispatch
+        ?gasCall('listActiveUsers',session).then(users=>({users}),error=>({error})):null;
       await loadPdf(state.originalPdfBase64);
       if(!ws.isConnected)return;
       ws.querySelectorAll('#zoom-in,#zoom-out,#save-stamp,#page410').forEach(b=>b.disabled=false);
@@ -165,11 +212,15 @@
       }
 
       if (state.currentPermissions.canDispatch) {
-        await loadDispatchUsers();
+        const list=await usersReady;
+        if(!ws.isConnected||state.token!==session)return;
+        if(list?.error)throw list.error;
+        await loadDispatchUsers(list.users);
+        if(!ws.isConnected||session!==state.token)return;
         dispatchControls.forEach(input => { input.disabled = false; });
       }
-      Swal.close();
-    } catch (error) { showError(error); }
+      if(ws.isConnected) Swal.close();
+    } catch (error) { if(owningWorkspace&&!owningWorkspace.isConnected)return; if(owningWorkspace)closeWorkspace();showError(error); }
   }
 
   function renderWorkspace() {
@@ -188,26 +239,23 @@
           : 'โหมดอ่านอย่างเดียว');
     const workspace = document.createElement('div');
     workspace.id = 'workspace-view';
-    workspace.className = 'workspace';
-    workspace.innerHTML = `
-      <div class="workspace-toolbar">
-        <div class="flex items-center gap-3"><button id="workspace-close" class="btn btn-muted">← กลับ</button><div><div class="font-bold">${escapeHtml(doc.recvNo)} — ${escapeHtml(doc.subject)}</div><div class="text-xs text-slate-200">${escapeHtml(doc.status)} • ${escapeHtml(accessLabel)} • แสดงเอกสารครบทุกหน้า</div></div></div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <button id="zoom-out" class="btn btn-muted">−</button><span id="zoom-label" class="text-sm min-w-14 text-center">${Math.round(state.currentScale * 100)}%</span><button id="zoom-in" class="btn btn-muted">＋</button>
-          ${canStamp ? `${role === 'ผู้อำนวยการ' ? '<button id="ipad-handwriting" class="btn btn-ipad" type="button">✍ ใช้งานผ่าน iPad</button>' : ''}<button id="save-stamp" class="btn ${adminEditOnly ? 'btn-admin-edit' : 'btn-primary'}">${adminEditOnly ? '💾 บันทึกการแก้ไข' : 'บันทึกและส่งต่อ'}</button>` : ''}
-          ${!canStamp && !showDispatch ? `<span class="workspace-readonly-note">อ่านอย่างเดียว • คิวปัจจุบัน: ${escapeHtml(permissions.currentRole || doc.currentRole || '-')}</span>` : ''}
-          <button id="download-current" class="btn btn-success">ดาวน์โหลด PDF</button>
-        </div>
+
+    workspace.className='workspace w411';
+    const label=showDispatch?'จ่ายหนังสือ':accessLabel;
+    const extra=(canStamp&&role==='ผู้อำนวยการ'?button411('ipad-handwriting','pen','ใช้งานผ่าน iPad','เขียน'):'')+
+      (canStamp?button411('save-stamp','send',adminEditOnly?'บันทึกการแก้ไข':'บันทึกและส่งต่อ',adminEditOnly?'บันทึกการแก้ไข':'บันทึกและส่งต่อ','solid411'):'');
+    workspace.innerHTML = bar411(doc,label+' · '+(doc.status||permissions.currentRole||''),true,extra)+`
+      <div class="stamp411" id="stamp411" ${canStamp?'':'hidden'}>
+        ${button411('locate411','pin','ไปที่ตราหรือกล่องที่เลือก',showDispatch?'ไปที่กล่องทราบ':'ไปที่ตรา')}
+        <label>ย้ายไปหน้า <select id="page410" aria-label="ย้ายตราที่เลือกไปหน้า"></select></label>
+        ${button411('suggest411','width','ลองจัดวางในที่ว่างของหน้านี้','หาที่ว่าง')}
+        ${showDispatch?button411('reset410','circle','คืนกล่องไปซ้ายล่างของหน้าแรก','คืนตำแหน่ง'):''}
+        <span>ลากเพื่อย้าย · ดึงมุมเพื่อปรับขนาด</span>
       </div>
-      <div class="strip410">
-        <button id="preview410">ดูตัวอย่าง</button>
-        <label>${canStamp||showDispatch?'ย้ายตราที่เลือกไปหน้า':'ไปหน้า'} <select id="page410"></select></label>
-        ${showDispatch?'<button id="reset410">คืนกล่องไปซ้ายล่าง</button>':''}
-        ${canStamp?'<span>แตะตราเพื่อย้ายหรือปรับขนาด · พิมพ์ความเห็นในตรา</span>':''}
-      </div>
-      <div class="stage410"><nav id="thumbs410" aria-label="ภาพย่อหน้า"></nav>
+      <div class="stage411"><nav id="thumbs410" aria-label="ภาพย่อหน้า"></nav>
       ${showDispatch ? dispatchMarkup() : ''}
-      <div id="pdf-scroll-area" class="pdf-scroll-area">
+      
+<div id="pdf-scroll-area" class="pdf-scroll-area">
         <div class="pdf-stage-wrap">
           <div id="pdf-container" class="pdf-container">
             <div id="pdf-pages" class="pdf-pages" aria-label="เอกสาร PDF ทุกหน้า"></div>
@@ -217,20 +265,13 @@
       </div></div>`;
     document.body.appendChild(workspace);
     controls410();
+    if(!showDispatch&&!canStamp)$410('preview410').hidden=true;
     document.getElementById('workspace-close').onclick = ()=>{if(!(canStamp||showDispatch)||confirm('ปิดพื้นที่ทำงานโดยไม่บันทึกหรือไม่'))closeWorkspace();};
     document.getElementById('download-current').onclick = () => downloadBase64(state.originalPdfBase64, buildDocumentDownloadFileName(doc), 'application/pdf');
-    document.getElementById('zoom-in').onclick = async () => {
-      state.currentScale = Math.min(2.2, state.currentScale + .15);
-      await renderAllPdfPages();
-    };
-    document.getElementById('zoom-out').onclick = async () => {
-      state.currentScale = Math.max(.7, state.currentScale - .15);
-      await renderAllPdfPages();
-    };
     const ipadButton = document.getElementById('ipad-handwriting');
     if (ipadButton) ipadButton.onclick = () => openHandwritingPad();
     const saveButton = document.getElementById('save-stamp');
-    if (saveButton) saveButton.onclick = saveAndStamp;
+    if (saveButton) saveButton.onclick = ()=>busy411(workspace,saveAndStamp);
     if (showDispatch) initializeDispatch();
   }
 
@@ -825,7 +866,7 @@
 
   function getStampViewerFactor() {
     const reference = Number(state.stampReferenceScale || 1.3);
-    return Math.max(.35, Number(state.currentScale || reference) / reference);
+    return Math.max(.01, Number(state.currentScale || reference) / reference);
   }
 
   function setStampScale(stamp, scale) {
@@ -838,6 +879,7 @@
     stamp.dataset.scale = String(userScale);
     const baseWidth = Number(stamp.dataset.baseWidth || 200);
     const baseHeight = Number(stamp.dataset.baseHeight || stamp.querySelector('.stamp-content').scrollHeight || 100);
+    stamp.classList.toggle('compact411',baseWidth*visualScale<164);
     stamp.style.width = `${baseWidth * visualScale}px`;
     stamp.style.height = `${baseHeight * visualScale}px`;
     stamp.querySelector('.stamp-content').style.transform = `scale(${visualScale})`;
@@ -863,172 +905,8 @@
     console.info('[WMK perf] PDF parse (ms)', Math.round(performance.now() - startedAt));
     if (state.currentDoc?.docId) recordExactPageCount_(state.currentDoc.docId, state.currentPdf.numPages);
     state.currentPageNumber = 1;
-    await renderAllPdfPages();
+    await mountPages411(workspace,loaded,true,state.pdfStart);
     console.info('[WMK perf] PDF viewer initialization (ms)', Math.round(performance.now() - startedAt));
-  }
-
-  async function renderPdfPageView_(view, generation) {
-    if (!view || view.rendered || view.rendering) return;
-    if (generation !== state.pdfRenderGeneration) return;
-
-    view.rendering = true;
-    try {
-      view.canvas.width=Math.ceil(view.viewport.width);view.canvas.height=Math.ceil(view.viewport.height);
-      const ctx = view.canvas.getContext('2d');
-      if (!ctx || !view.canvas.width || !view.canvas.height) throw new Error('ไม่สามารถเตรียมพื้นที่แสดง PDF ได้');
-      view.task=view.page.render({
-        canvasContext: ctx,
-        viewport: view.viewport,
-      });await view.task.promise;
-      if (generation === state.pdfRenderGeneration) {
-        view.rendered = true;thumb410(view);
-        if(view.pageNumber===1)metric410('pdf.first',state.pdfStart);
-        if(++state.rendered410===state.currentPdf.numPages)metric410('pdf.full',state.pdfStart);
-        view.shell.classList.add('pdf-page-rendered');
-      }
-    } catch (error) {
-      // ถ้าเปลี่ยน zoom/เอกสารระหว่าง render ให้ปล่อยงานเก่าจบโดยไม่รบกวนผู้ใช้
-      if (generation === state.pdfRenderGeneration) {
-        const loadingNode = view.shell.querySelector('.pdf-page-loading');
-        if (loadingNode) loadingNode.textContent = 'แสดงหน้าไม่ได้ กรุณาปิดแล้วเปิดเอกสารอีกครั้ง';
-        console.warn('PDF page render failed', view.pageNumber, error);
-      }
-    } finally {
-      view.rendering = false;
-    }
-  }
-
-  async function renderAllPdfPages() {
-    if (!state.currentPdf) return;
-    const placements = captureStampPlacements();
-    const pagesHost = document.getElementById('pdf-pages');
-    const container = document.getElementById('pdf-container');
-    if (!pagesHost || !container) return;
-
-    if (state.pdfPageObserver) {
-      try { state.pdfPageObserver.disconnect(); } catch (_) {}
-      state.pdfPageObserver = null;
-    }
-
-    state.pdfRenderGeneration = Number(state.pdfRenderGeneration || 0) + 1;
-    const generation = state.pdfRenderGeneration;
-
-    state.pdfPageViews.forEach(v=>{v.task?.cancel();v.canvas.width=0;});
-    state.rendered410=0;
-    $410('thumbs410').replaceChildren();$410('page410').replaceChildren();
-    pagesHost.innerHTML = '';
-    state.pdfPageViews = [];
-    let maxWidth = 0;
-
-    // สร้างโครงทุกหน้าก่อน แต่ยังไม่ render canvas ทุกหน้า
-    // ทำให้เอกสารยาว ๆ เปิดหน้าแรกได้เร็วและไม่ล็อก UI
-    for (let pageNumber = 1; pageNumber <= state.currentPdf.numPages; pageNumber += 1) {
-      const page = await state.currentPdf.getPage(pageNumber);
-      if (generation !== state.pdfRenderGeneration) return;
-
-      const viewport = page.getViewport({ scale: state.currentScale });
-      const shell = document.createElement('section');
-      shell.className = 'pdf-page-shell pdf-page-pending';
-      shell.dataset.pageIndex = String(pageNumber - 1);
-      shell.style.width = `${viewport.width}px`;
-      shell.style.height = `${viewport.height}px`;
-      shell.setAttribute('aria-label', `หน้า ${pageNumber} จาก ${state.currentPdf.numPages}`);
-
-      const label = document.createElement('div');
-      label.className = 'pdf-page-label';
-      label.textContent = `หน้า ${pageNumber} / ${state.currentPdf.numPages}`;
-
-      const canvas = document.createElement('canvas');
-      canvas.className = 'pdf-page-canvas';
-      canvas.width=canvas.height=1;
-      canvas.style.width = `${viewport.width}px`;
-      canvas.style.height = `${viewport.height}px`;
-
-      const placeholder = document.createElement('div');
-      placeholder.className = 'pdf-page-loading';
-      placeholder.textContent = pageNumber === 1 ? 'กำลังเปิดหน้าแรก…' : 'กำลังเตรียมหน้า…';
-
-      shell.append(label, canvas, placeholder);
-      pagesHost.appendChild(shell);
-      maxWidth = Math.max(maxWidth, viewport.width);
-
-      const jump=document.createElement('button'), thumb=document.createElement('canvas');
-      jump.dataset.jump=pageNumber-1;jump.append(thumb,'หน้า '+pageNumber);$410('thumbs410').append(jump);
-      $410('page410').add(new Option(pageNumber,pageNumber-1));
-      state.pdfPageViews.push({thumb,
-        pageIndex: pageNumber - 1,
-        pageNumber,
-        shell,
-        canvas,
-        viewport,
-        page,
-        rendered: false,
-        rendering: false,
-      });
-      if(pageNumber===1){
-        container.style.width=maxWidth+'px';
-        await renderPdfPageView_(state.pdfPageViews[0],generation);
-        if(generation!==state.pdfRenderGeneration)return;
-        if(!placements.length)Swal.close();
-      }
-    }
-
-    container.style.width = `${maxWidth}px`;
-    const label = document.getElementById('zoom-label');
-    if (label) label.textContent = `${Math.round(state.currentScale * 100)}%`;
-
-    // First page was drawn before reading remaining page metadata.
-    const first = state.pdfPageViews[0];
-    if (first) await renderPdfPageView_(first, generation);
-
-    // หน้าที่เข้ามาใกล้ viewport จะถูก render ก่อน
-    if ('IntersectionObserver' in window) {
-      const scrollRoot = document.getElementById('pdf-scroll-area');
-      state.pdfPageObserver = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          const pageIndex = Number(entry.target?.dataset?.pageIndex);
-          const view = state.pdfPageViews?.[pageIndex];
-          if (view) renderPdfPageView_(view, generation);
-        });
-      }, {
-        root: scrollRoot || null,
-        rootMargin: '900px 0px',
-        threshold: 0.01,
-      });
-
-      state.pdfPageViews.forEach((view) => state.pdfPageObserver.observe(view.shell));
-    }else{
-      for(const view of state.pdfPageViews)await renderPdfPageView_(view,generation);
-    }
-
-    // เตรียมหน้า 2–3 แบบ background เพื่อให้เลื่อนต่อได้ลื่น
-    const warmNextPages = async () => {
-      for (let i = 1; i < Math.min(3, state.pdfPageViews.length); i += 1) {
-        if (generation !== state.pdfRenderGeneration) return;
-        await renderPdfPageView_(state.pdfPageViews[i], generation);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      }
-    };
-    if ('requestIdleCallback' in window) {
-      requestIdleCallback(() => warmNextPages(), { timeout: 700 });
-    } else {
-      setTimeout(() => warmNextPages(), 50);
-    }
-
-    document.querySelectorAll('.draggable-stamp').forEach((stamp) => {
-      refreshStampBounds(stamp);
-      setStampScale(stamp, Number(stamp.dataset.scale || 1));
-    });
-
-    restoreStampPlacements(placements);
-    if (!placements.length) {
-      document.querySelectorAll('.draggable-stamp').forEach((stamp) => snapStampIntoPage(stamp, false));
-    }
-    if(state.selectedStamp?.isConnected){
-      updateStampPageTarget(state.selectedStamp);
-      if(placements.length)state.selectedStamp.scrollIntoView({block:'nearest',inline:'nearest'});
-    }
   }
 
   async function captureStampAtNativeResolution(stamp, captureScale) {
@@ -1234,38 +1112,33 @@
     return meta;
   }
 
-  function dispatchMarkup() {
-    return `<div id="dispatch-panel" class="dispatch-panel dispatch-panel-top">
-      <div class="dispatch-top-head">
-        <div>
-          <h3 class="text-xl font-bold text-red-800">จ่ายหนังสือ</h3>
-          <div class="dispatch-top-note">ตรวจผู้รับและตำแหน่งกล่องก่อนส่ง</div>
-        </div>
-        <button id="dispatch-jump-document" type="button" class="btn btn-muted">↓ ไปที่เอกสาร</button>
+
+  function dispatchMarkup(){
+    return `<aside id="dispatch-panel" class="d411">
+      <div class="dhead411"><strong>${icon411('send')} จ่ายหนังสือ</strong>
+        ${button411('dispatch-jump-document','file','ไปที่เอกสาร','ดูเอกสาร')}</div>
+      <div class="dscroll411">
+        <h3>รูปแบบการส่ง</h3>
+        <div class="choices411">${[
+          ['ทุกคน','ส่งให้ทุกคน','people'],['บางคน','ส่งให้บางคน','person'],
+          ['เวียนคณะครู','เวียนคณะครู','circle'],['ประชาสัมพันธ์ครู','ประชาสัมพันธ์ครู','news'],['ยุติเรื่อง','ยุติเรื่อง','archive']
+        ].map(([value,text,key])=>`<label>${icon411(key)}<span>${text}</span><input type="radio" name="dispatch-type" value="${value}"></label>`).join('')}</div>
+        <section id="dispatch-users" class="hide">
+          <h3>เลือกผู้รับ</h3>
+          <input id="findRecipient410" type="search" aria-label="ค้นหาผู้รับ" placeholder="ค้นหาชื่อหรือกลุ่มงาน">
+          <div id="dispatch-user-grid"></div><small id="empty411" hidden>ไม่พบรายชื่อที่ค้นหา</small>
+        </section>
+        <section id="dispatch-priority" class="hide">
+          <h3>ความเร่งด่วน</h3>
+          <div class="pri411"><label><input type="radio" name="dispatch-priority" value="ปกติ" checked>ปกติ</label><label><input type="radio" name="dispatch-priority" value="ด่วน">ด่วน</label></div>
+          <small id="color411"></small>
+        </section>
+        <div id="ack-box-instruction" class="hide"><span>ตรวจตำแหน่งกล่อง “ทราบ” ก่อนส่ง</span>
+          ${button411('checkBox411','pin','ดูตำแหน่งกล่องทราบ','ดูตำแหน่งกล่อง')}</div>
       </div>
-      <div class="dispatch-section-title">1. เลือกรูปแบบการส่ง</div>
-      <div class="dispatch-choice-grid dispatch-choice-grid-top">
-        <label class="dispatch-all-choice"><input type="radio" name="dispatch-type" value="ทุกคน"> <span><svg class="wmk-inline-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7" r="3.5"/><path d="M17 11a3.5 3.5 0 1 0-1-6.8M17 14.5a4 4 0 0 1 4 4V20"/></svg> ส่งให้ทุกคน</span></label>
-        <label><input type="radio" name="dispatch-type" value="บางคน"> ส่งให้บางคน</label>
-        <label><input type="radio" name="dispatch-type" value="เวียนคณะครู"> เวียนคณะครู</label>
-        <label><input type="radio" name="dispatch-type" value="ประชาสัมพันธ์ครู"> 📣 ประชาสัมพันธ์ครู</label>
-        <label><input type="radio" name="dispatch-type" value="ยุติเรื่อง"> ยุติเรื่อง</label>
-      </div>
-      <div id="dispatch-priority" class="dispatch-priority-panel hide">
-        <div class="dispatch-section-title">2. เลือกประเภทหนังสือ</div>
-        <div class="dispatch-priority-options">
-          <label class="priority-normal"><input type="radio" name="dispatch-priority" value="ปกติ" checked> ปกติ <small>ปุ่มรับทราบสีเหลือง</small></label>
-          <label class="priority-urgent"><input type="radio" name="dispatch-priority" value="ด่วน"> ด่วน <small>ปุ่มรับทราบสีม่วง</small></label>
-        </div>
-        <div class="dispatch-color-note">เวียนคณะครูใช้ปุ่มสีแดง และถ้าเลือกด่วนร่วมด้วยจะเป็นปุ่มสองสีแดง–ม่วง</div>
-      </div>
-      <div id="dispatch-users" class="hide border rounded-xl bg-amber-50 p-4">
-        <div class="font-bold mb-3">เลือกผู้รับ</div>
-        <input id="findRecipient410" placeholder="ค้นหาชื่อหรือกลุ่มงาน" type="search"><div id="dispatch-user-grid" class="user-grid"></div>
-      </div>
-      <div id="ack-box-instruction" class="ack-box-instruction hide">3. กล่อง “ทราบ” จะอยู่มุมซ้ายล่างของหน้าแรก • สามารถลากย้าย ย่อ หรือขยายได้ ก่อนกดยืนยันส่งเรื่อง</div>
-      <strong id="count410" aria-live="polite">เลือกแล้ว 0 คน</strong><div class="text-right mt-5"><button disabled id="dispatch-submit" class="btn btn-success">ยืนยันตำแหน่งและส่งเรื่อง</button></div>
-    </div>`;
+      <div class="foot411"><strong id="count410" aria-live="polite">กำลังโหลดรายชื่อ…</strong>
+        <button type="button" disabled id="dispatch-submit">${icon411('send')}ตรวจสอบและส่งเรื่อง</button></div>
+      </aside>${button411('panelToggle411','people','เปิดหรือปิดแผงจ่ายหนังสือ','จ่ายหนังสือ','solid411')}`;
   }
 
   function acknowledgementBoxContent(capacity) {
@@ -1289,20 +1162,14 @@
 
   function acknowledgementRecipientCapacity_() {
     const type = document.querySelector('input[name="dispatch-type"]:checked')?.value || '';
-    const deliverableUsers = (state.allUsers || []).filter((user) =>
-      !String(user.role || '').includes('ผู้ดูแลระบบสารบรรณ')
-    );
+    const users = eligible411();
+    if(type==='บางคน')return document.querySelectorAll('.dispatch-user:checked').length;
+    if(type==='ประชาสัมพันธ์ครู')return users.filter(user=>user.role==='ครู').length;
+    return type==='ทุกคน'||type==='เวียนคณะครู'?users.length:0;
+  }
 
-    if (type === 'บางคน') {
-      return Math.max(1, document.querySelectorAll('.dispatch-user:checked').length);
-    }
-    if (type === 'ประชาสัมพันธ์ครู') {
-      return Math.max(1, deliverableUsers.filter((user) => String(user.role || '').trim() === 'ครู').length);
-    }
-    if (type === 'ทุกคน' || type === 'เวียนคณะครู') {
-      return Math.max(1, deliverableUsers.length);
-    }
-    return 1;
+  function eligible411(){
+    return (state.allUsers||[]).filter(u=>['ครู','ธุรการ','รองผู้อำนวยการ','ผู้อำนวยการ'].includes(u.role));
   }
 
   function placeAcknowledgementBoxBottomLeft_(){
@@ -1313,18 +1180,13 @@
     const selected = document.querySelector('input[name="dispatch-type"]:checked')?.value || '';
     const instruction = document.getElementById('ack-box-instruction');count410();
 
-    if (!selected || selected === 'ยุติเรื่อง') {
+    if (!selected || selected === 'ยุติเรื่อง'|| !acknowledgementRecipientCapacity_()) {
       removeAcknowledgementBox();
       instruction?.classList.add('hide');
       return;
     }
 
     instruction?.classList.remove('hide');
-    if (instruction) {
-      instruction.textContent =
-        '3. กล่อง “ทราบ” จะวางเริ่มต้นที่มุมซ้ายล่างของหน้าแรก ขนาดกะทัดรัดประมาณ 1/10 ของ A4 • สามารถลาก ย่อ หรือขยายได้';
-    }
-
     const capacity = acknowledgementRecipientCapacity_();
     const existing = document.getElementById('acknowledgement-box-stamp');
 
@@ -1414,19 +1276,21 @@
     return {base64:await pdfDoc.saveAsBase64(),acknowledgementBox:{pageIndex,capacity:slots.length,slots,box}};
   }
 
-  async function loadDispatchUsers() {
+  async function loadDispatchUsers(users) {
     const ws=$410('workspace-view');
-    const users=await gasCall('listActiveUsers',state.token);
+
     if(!ws?.isConnected)return;
     state.allUsers=users;
     const grid = document.getElementById('dispatch-user-grid');
     if(!grid)return;
-    $410('dispatch-submit').disabled=false;
+    count410();
     $410('findRecipient410').oninput=debounce_(e=>{
+      if(!grid.isConnected)return;
       const term=e.target.value.trim().toLowerCase();
       grid.querySelectorAll('label').forEach(l=>l.hidden=!l.textContent.toLowerCase().includes(term));
+      $410('empty411').hidden=!!grid.querySelector('label:not([hidden])');
     },110);
-    const deliverableUsers = state.allUsers.filter((user) => !String(user.role || '').includes('ผู้ดูแลระบบสารบรรณ'));
+    const deliverableUsers=eligible411();
     grid.innerHTML = deliverableUsers.map((user) => `<label class="bg-white border rounded-lg p-3 flex gap-2 ${user.signatureConfigured ? '' : 'dispatch-user-no-signature'}"><input type="checkbox" class="dispatch-user" value="${escapeHtml(user.userId)}"><span><b>${escapeHtml(user.name)}</b><br><small>${escapeHtml(user.role)}${user.department ? ' • ' + escapeHtml(user.department) : ''}</small>${user.signatureConfigured ? '' : '<br><small class="text-red-600">ยังไม่มีลายเซ็น</small>'}</span></label>`).join('');
     document.querySelectorAll('.dispatch-user').forEach((checkbox) => checkbox.onchange = ensureAcknowledgementBox);
     if (document.querySelector('input[name="dispatch-type"]:checked')) {
@@ -1441,38 +1305,42 @@
       document.getElementById('dispatch-priority')?.classList.toggle('hide', !type || type === 'ยุติเรื่อง');
       ensureAcknowledgementBox();
 
-      if (type === 'ทุกคน') {
-        window.setTimeout(() => {
-          const box = document.getElementById('acknowledgement-box-stamp');
-          const firstPage = document.querySelector('.pdf-page-shell');
-          (box || firstPage)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 80);
-      }
+      const urgent=document.querySelector('input[name="dispatch-priority"]:checked')?.value==='ด่วน';
+      $410('color411').textContent='ปุ่มรับทราบสี'+(type==='เวียนคณะครู'?(urgent?'แดง–ม่วง':'แดง'):(urgent?'ม่วง':'เหลือง'));
+      if(type&&type!=='ยุติเรื่อง'&&type!=='บางคน'&&!acknowledgementRecipientCapacity_())$410('count410').textContent='ไม่พบผู้รับในกลุ่มนี้';
     };
-    document.querySelectorAll('input[name="dispatch-type"]').forEach((radio) => radio.onchange = refreshDispatchUi);
-    document.querySelectorAll('.dispatch-user').forEach((checkbox) => checkbox.onchange = () => {
-      refreshDispatchUi();
-      ensureAcknowledgementBox();
-    });
-
-    const jumpDocumentButton = document.getElementById('dispatch-jump-document');
-    if (jumpDocumentButton) {
-      jumpDocumentButton.onclick = () => {
-        const firstPage = document.querySelector('.pdf-page-shell') || document.getElementById('pdf-container');
-        firstPage?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      };
-    }
-
-    document.getElementById('dispatch-submit').onclick = async () => {
+    document.querySelectorAll('input[name="dispatch-type"],input[name="dispatch-priority"]').forEach(radio=>radio.onchange=refreshDispatchUi);
+    const ws=$410('workspace-view');
+    $410('dispatch-jump-document').onclick=()=>{
+      ws.classList.remove('panel411');
+      $410('pdf-scroll-area').scrollTop=0;
+    };
+    $410('checkBox411').onclick=()=>{ws.classList.remove('panel411');$410('locate411').click()};
+    $410('dispatch-submit').onclick = ()=>busy411(ws,async()=>{
       const selected = document.querySelector('input[name="dispatch-type"]:checked');
       if (!selected) { Swal.fire('แจ้งเตือน', 'กรุณาเลือกรูปแบบการส่งเรื่อง', 'warning'); return; }
-      const userIds = [...document.querySelectorAll('.dispatch-user:checked')].map((input) => input.value);
+      const userIds = selected.value==='บางคน'?[...document.querySelectorAll('.dispatch-user:checked')].map(input=>input.value):[];
       if (selected.value === 'บางคน' && !userIds.length) {
         Swal.fire('แจ้งเตือน', 'กรุณาเลือกผู้รับอย่างน้อย 1 คน', 'warning');
         return;
       }
       const priority = document.querySelector('input[name="dispatch-priority"]:checked')?.value || 'ปกติ';
-      if(!confirm(selected.value==='ยุติเรื่อง'?'ยืนยันยุติเรื่องหรือไม่':'ยืนยันส่งหนังสือให้ผู้รับ '+count410()+' คนหรือไม่'))return;
+      const finish=selected.value==='ยุติเรื่อง';
+      const stamp=$410('acknowledgement-box-stamp'),count=acknowledgementRecipientCapacity_();
+      if(!finish&&(!count||!stamp||+stamp.dataset.ackCapacity!==count))return;
+      const recipients=eligible411().filter(u=>!finish&&(selected.value==='บางคน'?userIds.includes(String(u.userId)):selected.value!=='ประชาสัมพันธ์ครู'||u.role==='ครู'));
+      const doc=state.currentDoc;
+      const review=await Swal.fire({
+        title:finish?'ยืนยันยุติเรื่อง':'ตรวจสอบก่อนส่ง',
+        html:`<div class="review411"><b>เลขรับ ${escapeHtml(doc.recvNo)}</b>
+          <div>${escapeHtml(doc.subject)}</div>
+          ${finish?'<p>เก็บหนังสือเข้าแฟ้มโดยไม่ส่งต่อ</p>':`<p>${escapeHtml(selected.value)} · ${escapeHtml(priority)} · กล่องทราบหน้า ${+stamp.dataset.pageIndex+1}</p>
+          <strong>ผู้รับ ${count} คน</strong><ol>${recipients.map(u=>`<li>${escapeHtml(u.name)} <small>${escapeHtml(u.role)}</small></li>`).join('')}</ol>`}</div>`,
+        showCancelButton:true,focusCancel:true,confirmButtonColor:'#c41739',
+        confirmButtonText:finish?'ยุติเรื่องและเก็บเข้าแฟ้ม':'ยืนยันส่งหนังสือ',cancelButtonText:'กลับไปแก้ไข'
+      });
+      if(!review.isConfirmed||!ws.isConnected||state.currentDoc!==doc)return;
+
       loading(selected.value === 'ยุติเรื่อง' ? 'กำลังยุติเรื่อง...' : 'กำลังวางกล่องทราบและจ่ายเรื่อง...');
       try {
         let stamped = { base64: '', acknowledgementBox: null };
@@ -1534,11 +1402,12 @@
             : 'จ่ายเรื่องและส่ง Telegram อัตโนมัติเรียบร้อยแล้ว', 'success');
         }
       } catch (error) { showError(error); }
-    };
+    });
   }
 
 
   function closeWorkspace() {
+    $410('workspace-view')?.dispose411?.();
     state.pdfRenderGeneration = (state.pdfRenderGeneration || 0) + 1;
     state.pdfPageObserver?.disconnect();
     state.pdfPageObserver = null;

@@ -485,258 +485,297 @@
   }
 
 
-  async function openQuickDocumentViewer(docId) {
-    const doc = findDoc(docId);
-    if (!doc) {
-      Swal.fire('ไม่พบเอกสาร', 'กรุณารีเฟรชหน้าแล้วลองใหม่', 'warning');
-      return;
-    }
 
-    loading('กำลังเปิดเอกสาร...');
-    const session = state.token;
-    let viewer;
-    let quickPdf = null;
-    let observer = null;
-    let renderGeneration = Date.now();
-
-    try {
-      const quickStart=performance.now();
-      const [result]=await Promise.all([getDocumentFileQuick_(docId),window.wmkEnsureLibraries('pdfjs')]);
-      if (!result?.file?.base64) throw new Error('ไม่พบข้อมูล PDF');
-
-      // 3.9.7: ไม่ใช้ <iframe src="blob:..."> อีกต่อไป
-      // Chrome บางเครื่อง/นโยบายองค์กรอาจบล็อก PDF blob ใน iframe
-      // ใช้ PDF.js render ภายในหน้าเว็บโดยตรงแทน
-      await window.wmkEnsureLibraries(['pdfjs']);
-      const bytes = base64ToUint8Array(result.file.base64);
-      if (!window.pdfjsLib?.getDocument) throw new Error('โหลด PDF.js ไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ');
-      quickPdf = await pdfjsLib.getDocument({...pdfOptions410, data: bytes }).promise;
-      if (session !== state.token) { await quickPdf.destroy(); return; }
-      recordExactPageCount_(docId, quickPdf.numPages);
-
-      viewer = document.createElement('div');
-      viewer.className = 'quick-pdf-viewer';
-      viewer.innerHTML = `
-        <div class="quick-pdf-toolbar">
-          <div class="quick-pdf-title">
-            <b>⚡ ${escapeHtml(doc.recvNo)} — ${escapeHtml(doc.subject)}</b>
-            <small>Quick Viewer • ${quickPdf.numPages} หน้า • โหลดหน้าแรกก่อน แล้วโหลดหน้าถัดไปเมื่อเลื่อน</small>
-          </div>
-          <div class="quick-pdf-actions">
-            <button type="button" class="btn btn-success" id="quick-pdf-download">⬇ ดาวน์โหลด</button>
-            <button type="button" class="btn btn-muted" id="quick-pdf-fit">พอดีหน้าจอ</button>
-            <button type="button" class="btn btn-danger" id="quick-pdf-close">✕ ปิด</button>
-          </div>
-        </div>
-        <div class="quick-pdf-scroll" id="quick-pdf-scroll">
-          <div class="quick-pdf-pages" id="quick-pdf-pages"></div>
-        </div>
-      `;
-      document.body.appendChild(viewer);
-
-      const scroll = viewer.querySelector('#quick-pdf-scroll');
-      const pagesHost = viewer.querySelector('#quick-pdf-pages');
-      const pageViews = [];
-      let quickScale = 1.15;
-
-      const cleanup = () => {
-        renderGeneration += 1;
-        if (observer) {
-          try { observer.disconnect(); } catch (_) {}
-          observer = null;
-        }
-        try { quickPdf?.destroy?.(); } catch (_) {}
-        viewer.remove();
-        resumeDashboard406_();
-      };
-
-      viewer.querySelector('#quick-pdf-close').onclick = cleanup;
-      const calcScale = (page) => {
-        const natural = page.getViewport({ scale: 1 });
-        const availableWidth = Math.max(240, Math.min(1180, scroll.clientWidth - 34));
-        const fitScale = availableWidth / natural.width;
-        return Math.min(quickScale, fitScale);
-      };
-
-      const renderPage = async (view, generation) => {
-        if (!view || view.rendered || view.rendering || generation !== renderGeneration) return;
-        view.rendering = true;
-        try {
-          const page = view.page || await quickPdf.getPage(view.pageNumber);
-          if (generation !== renderGeneration) return;
-          view.page = page;
-
-          const scale = calcScale(page);
-          const viewport = page.getViewport({ scale });
-          const outputScale = Math.min(window.devicePixelRatio || 1, 1.2);
-
-          view.canvas.width = Math.floor(viewport.width * outputScale);
-          view.canvas.height = Math.floor(viewport.height * outputScale);
-          view.canvas.style.width = `${Math.floor(viewport.width)}px`;
-          view.canvas.style.height = `${Math.floor(viewport.height)}px`;
-          view.shell.style.width = `${Math.floor(viewport.width)}px`;
-          view.shell.style.minHeight = `${Math.floor(viewport.height)}px`;
-
-          const ctx = view.canvas.getContext('2d', { alpha: false });
-          if (!ctx || !view.canvas.width || !view.canvas.height) throw new Error('ไม่สามารถเตรียมพื้นที่แสดง PDF ได้');
-          const transform = outputScale !== 1
-            ? [outputScale, 0, 0, outputScale, 0, 0]
-            : null;
-
-          view.task = page.render({
-            canvasContext: ctx,
-            viewport,
-            transform,
-          });
-          await view.task.promise;
-
-          if (generation === renderGeneration) {
-            view.rendered = true;
-            if(view.pageNumber===1)metric410('quick.first',quickStart);
-            if(pageViews.every(v=>v.rendered))metric410('quick.full',quickStart);
-            view.shell.classList.add('rendered');
-            view.loading.textContent = '';
-          }
-        } catch (error) {
-          if (generation === renderGeneration) {
-            quickPdfCache.delete(docId);
-            const retry = document.createElement('button');
-            retry.className = 'btn btn-muted';
-            retry.textContent = 'โหลดหน้านี้ไม่สำเร็จ · ลองอีกครั้ง';
-            retry.style.pointerEvents = 'auto';
-            retry.onclick = () => {
-              view.loading.textContent = 'กำลังโหลด…';
-              renderPage(view, renderGeneration);
-            };
-            view.loading.replaceChildren(retry);
-            console.warn('Quick PDF page render failed', view.pageNumber, error);
-          }
-        } finally {
-          if (generation === renderGeneration) {
-            view.rendering = false;
-            view.task = null;
-          }
-        }
-      };
-
-      // สร้าง placeholder ทุกหน้าแบบเบา ๆ ก่อน
-      for (let pageNumber = 1; pageNumber <= quickPdf.numPages; pageNumber += 1) {
-        const shell = document.createElement('section');
-        shell.className = 'quick-pdf-page';
-        shell.dataset.pageIndex = String(pageNumber - 1);
-
-        const label = document.createElement('div');
-        label.className = 'quick-pdf-page-label';
-        label.textContent = `หน้า ${pageNumber} / ${quickPdf.numPages}`;
-
-        const canvas = document.createElement('canvas');
-        canvas.className = 'quick-pdf-canvas';
-
-        const loadingEl = document.createElement('div');
-        loadingEl.className = 'quick-pdf-page-loading';
-        loadingEl.textContent = pageNumber === 1 ? 'กำลังเปิดหน้าแรก…' : 'รอโหลดเมื่อเลื่อนมาถึง';
-
-        shell.append(label, canvas, loadingEl);
-        pagesHost.appendChild(shell);
-
-        pageViews.push({
-          pageNumber,
-          shell,
-          canvas,
-          loading: loadingEl,
-          page: null,
-          rendered: false,
-          rendering: false,
-        });
-      }
-
-      // หน้าแรก render ก่อนเสมอ
-      if (pageViews[0]) {
-        pageViews[0].page = await quickPdf.getPage(1);
-        await renderPage(pageViews[0], renderGeneration);
-      }
-
-      // หน้าใกล้ viewport render อัตโนมัติ
-      if ('IntersectionObserver' in window) {
-        observer = new IntersectionObserver((entries) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            const idx = Number(entry.target?.dataset?.pageIndex);
-            renderPage(pageViews[idx], renderGeneration);
-          });
-        }, {
-          root: scroll,
-          rootMargin: '1000px 0px',
-          threshold: 0.01,
-        });
-
-        pageViews.forEach((view) => observer.observe(view.shell));
-      } else {
-        // browser เก่ามาก: render ทีละหน้าแบบ background
-        (async () => {
-          for (let i = 1; i < pageViews.length; i += 1) {
-            if (!document.body.contains(viewer)) break;
-            await renderPage(pageViews[i], renderGeneration);
-            await new Promise((resolve) => setTimeout(resolve, 0));
-          }
-        })();
-      }
-
-      // เตรียมหน้า 2 แบบ background เพื่อให้เลื่อนครั้งแรกไม่สะดุด
-      if (pageViews[1]) {
-        const warm = () => renderPage(pageViews[1], renderGeneration);
-        if ('requestIdleCallback' in window) {
-          requestIdleCallback(warm, { timeout: 600 });
-        } else {
-          setTimeout(warm, 60);
-        }
-      }
-
-      viewer.querySelector('#quick-pdf-download').onclick = () =>
-        downloadBase64(result.file.base64, buildDocumentDownloadFileName(doc), 'application/pdf');
-
-      viewer.querySelector('#quick-pdf-fit').onclick = async () => {
-        quickScale = quickScale === 1.15 ? 1.55 : 1.15;
-
-        // reset เฉพาะหน้าที่ render แล้ว แล้ว render ใหม่เมื่อจำเป็น
-        const visibleTop = scroll.scrollTop;
-        renderGeneration += 1;
-        const generation = renderGeneration;
-
-        pageViews.forEach((view) => {
-          // Do not reuse a canvas that still belongs to a cancelled render.
-          view.task?.cancel();
-          view.task = null;
-          const nextCanvas = document.createElement('canvas');
-          nextCanvas.className = 'quick-pdf-canvas';
-          view.canvas.replaceWith(nextCanvas);
-          view.canvas = nextCanvas;
-          view.rendered = false;
-          view.rendering = false;
-          view.shell.classList.remove('rendered');
-          view.loading.textContent = 'กำลังปรับขนาด…';
-        });
-
-        if (pageViews[0]) await renderPage(pageViews[0], generation);
-        if (generation !== renderGeneration) return;
-        scroll.scrollTop = visibleTop;
-        if (!observer) {
-          for (const view of pageViews.slice(1)) await renderPage(view, generation);
-        }
-
-        if (observer) {
-          observer.disconnect();
-          pageViews.forEach((view) => observer.observe(view.shell));
-        }
-      };
-
-      Swal.close();
-    } catch (error) {
-      viewer?.remove();
-      quickPdfCache.delete(docId);
-      try { observer?.disconnect?.(); } catch (_) {}
-      try { quickPdf?.destroy?.(); } catch (_) {}
-      showError(error);
-    }
+  // Common document controls. Only the reader can rotate the view.
+  function icon411(key){
+    const paths={
+      back:'M20 12H4m7-7-7 7 7 7',down:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+      print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
+      nav:'M3 4h18v16H3zM9 4v16M6 8h.1M6 12h.1',prev:'m15 6-6 6 6 6',next:'m9 6 6 6-6 6',
+      plus:'M5 12h14M12 5v14',minus:'M5 12h14',width:'M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3',
+      fit:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M9 7h6v10H9z',
+      turn:'M20 10a8 8 0 1 1-2-4l2 2m0-6v6h-6',
+      eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+      send:'M3 10 21 3l-7 18-3-8-8-3Zm8 3L21 3',close:'M6 6l12 12M18 6 6 18',
+      people:'M14 20v-2a5 4 0 0 0-5-4H7a5 4 0 0 0-5 4v2M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 3q5 0 5 6',
+      person:'M14 20v-2a5 4 0 0 0-5-4H7a5 4 0 0 0-5 4v2M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M15 11l2 2 5-5',
+      circle:'M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5M21 14a9 9 0 0 1-15 5l-3-3m0 5v-5h5',
+      news:'M3 9h5l12-5v16L8 15H3zM8 9v6l2 6H6l-2-6',archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+      pin:'M4 4h16v16H4zM8 8h8v4H8zM8 16h5',pen:'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4',
+      file:'M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5'
+    };
+    return `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
   }
+  function button411(id,icon,name,label='',style=''){
+    return `<button type="button" id="${id}" class="b411 ${style}" title="${name}" aria-label="${name}">${icon411(icon)}${label?'<span>'+label+'</span>':''}</button>`;
+  }
+  function bar411(doc,mode,editor=false,extra=''){
+    const head=escapeHtml(doc.subject||'เอกสาร');
+    return `<div class="head411">
+      ${button411(editor?'workspace-close':'quick-pdf-close','back','กลับไปยังทะเบียนหนังสือ','กลับ','back411')}
+      <div class="title411"><div><b>${escapeHtml(doc.recvNo||'PDF')}</b> <span>${escapeHtml(mode)}</span></div><strong title="${head}">${head}</strong></div>
+      ${extra}
+      ${!editor?button411('print411','print','พิมพ์ไฟล์ PDF เดิม','พิมพ์','border411'):''}
+      ${button411(editor?'download-current':'quick-pdf-download','down',editor?'ดาวน์โหลด PDF ก่อนแก้ไข':'ดาวน์โหลด PDF','ดาวน์โหลด','border411')}
+    </div>
+    <div class="tools411">
+      ${button411('nav411','nav','แสดงหรือซ่อนภาพย่อ','ภาพย่อ')}
+      <i></i>${button411('prev411','prev','หน้าก่อนหน้า')}
+      <input type="text" inputmode="numeric" id="num411" aria-label="ไปยังหน้า" value="1" autocomplete="off">
+      <span class="total411">/ <span id="total411">…</span></span>${button411('next411','next','หน้าถัดไป')}
+      <i></i>${button411('zoom-out','minus','ย่อเอกสาร')}<strong id="zoom-label">…</strong>${button411('zoom-in','plus','ขยายเอกสาร')}
+      <i></i>${button411('quick-pdf-fit','width','พอดีความกว้าง','พอดีความกว้าง')}
+      ${button411('fit411','fit','แสดงเต็มหน้า','เต็มหน้า')}
+      ${editor?'':button411('rotate411','turn','หมุนมุมมองตามเข็มนาฬิกา','หมุน')}
+      ${editor?button411('preview410','eye','ดูตัวอย่าง','ดูตัวอย่าง','end411'):''}
+    </div>`;
+  }
+  async function mountPages411(root,pdf,edit,started){
+    const get=id=>root.querySelector('#'+id);
+    const area=get(edit?'pdf-scroll-area':'quick-pdf-scroll'),host=get(edit?'pdf-pages':'quick-pdf-pages'),
+      holder=host.parentElement,nav=get('thumbs410'),num=get('num411'),total=pdf.numPages;
+    const views=edit?state.pdfPageViews:[],events=new AbortController(),opts={signal:events.signal};
+    let commandedTop=null,completed=0,idx=0,angle=0,scale=1,mode='auto',dead=false,ready=false,raf,timer,observer,thumbs,resize;
+    const single=matchMedia('(max-width:900px)');
+    function navState(show){
+      root.classList.toggle('noRail411',!show);
+      get('nav411').setAttribute('aria-pressed',String(show));
+    }
+    navState(!single.matches&&total>1);
+    root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',edit?'จัดการหนังสือ':'อ่านหนังสือ');
+    get('total411').textContent=total;
+    get('nav411').onclick=()=>{navState(root.classList.contains('noRail411'));if(single.matches)root.classList.remove('panel411')};
+    root.dispose411=()=>{
+      dead=true;events.abort();clearTimeout(timer);cancelAnimationFrame(raf);
+      observer?.disconnect();thumbs?.disconnect();resize?.disconnect();
+      for(const v of views){v.task?.cancel();v.small?.cancel();v.canvas.width=0;v.thumb.width=0}
+    };
+    function current(i,force=false){
+      if(!force&&i===idx)return;
+      nav.children[idx]?.removeAttribute('aria-current');
+      idx=i;if(edit)state.currentPageNumber=i+1;
+      if(document.activeElement!==num)num.value=i+1;
+      get('prev411').disabled=i===0;get('next411').disabled=i+1>=views.length;
+      const b=nav.children[i];if(!b)return;
+      b.setAttribute('aria-current','page');
+      if(nav.clientWidth&& (b.offsetTop<nav.scrollTop||b.offsetTop+b.offsetHeight>nav.scrollTop+nav.clientHeight))
+        nav.scrollTop=b.offsetTop-(nav.clientHeight-b.offsetHeight)/2;
+    }
+    function jump(i){
+      if(!ready||dead)return;
+      i=Math.max(0,Math.min(views.length-1,i));
+      if(single.matches)navState(false);
+      if(mode==='page'&&i!==idx){current(i,true);rescale('page',0,false,true)}
+      area.scrollTop+=views[i].shell.getBoundingClientRect().top-area.getBoundingClientRect().top-14;
+      commandedTop=area.scrollTop;current(i,true);draw(views[i]);
+    }
+    function track(){
+      if(commandedTop===area.scrollTop)return;
+      commandedTop=null;
+      const y=area.getBoundingClientRect().top+area.clientHeight*.42;
+      let l=0,r=views.length-1;
+      while(l<r){const m=(l+r)>>1;if(views[m].shell.getBoundingClientRect().bottom<y)l=m+1;else r=m}
+      current(area.scrollHeight-area.scrollTop<=area.clientHeight+1&&area.scrollTop>1?views.length-1:l);
+    }
+    function bind(id,fn){get(id).onclick=()=>{if(ready)fn()}}
+    bind('prev411',()=>jump(idx-1));bind('next411',()=>jump(idx+1));
+    nav.onclick=e=>{const b=e.target.closest('[data-jump]');if(b)jump(+b.dataset.jump)};
+    num.onfocus=()=>num.select();
+    num.onblur=()=>{if(/^\d+$/.test(num.value)&&+num.value!==idx+1)jump(+num.value-1);num.value=idx+1};
+    num.onkeydown=e=>{if(e.key==='Enter')num.blur();if(e.key==='Escape'){num.value=idx+1;num.blur();e.stopPropagation()}};
+    const base=v=>v.page.getViewport({scale:1,rotation:(v.page.rotate+angle)%360});
+    function dimension(v){
+      const view=v.viewport=v.page.getViewport({scale,rotation:(v.page.rotate+angle)%360});
+      for(const node of [v.shell,v.canvas]){
+        node.style.width=view.width+'px';node.style.height=view.height+'px';
+      }
+      v.thumb.style.aspectRatio=view.width+'/'+view.height;
+    }
+    function discard(v){
+      v.task?.cancel();v.task=null;v.rendering=v.rendered=false;
+      v.shell.classList.remove('pdf-page-rendered','rendered');
+      v.canvas.width=v.canvas.height=1;
+    }
+    async function draw(v){
+      if(dead||!v||v.rendered||v.rendering)return;
+      const {viewport,canvas}=v;
+      // Render to a denser backing store without changing measured CSS or PDF coordinates.
+      const d=Math.min(Math.max(1.65,devicePixelRatio||1),2.5,Math.sqrt(5800000/(viewport.width*viewport.height)),8192/Math.max(viewport.width,viewport.height));
+      canvas.width=Math.max(1,Math.ceil(viewport.width*d));canvas.height=Math.max(1,Math.ceil(viewport.height*d));
+      v.rendering=true;
+      let task;
+      try{
+        task=v.task=v.page.render({viewport,canvasContext:canvas.getContext('2d'),transform:[d,0,0,d,0,0]});
+        await task.promise;
+        if(dead||v.task!==task)return;
+        v.rendered=true;v.shell.classList.add('pdf-page-rendered','rendered');
+        if(!v.small)mini(v);
+        if(!v.done){
+          v.done=true;if(!v.pageIndex)metric410(edit?'pdf.first':'quick.first',started);
+          if(++completed===total)metric410(edit?'pdf.full':'quick.full',started);
+        }
+      }catch(err){
+        if(dead||v.task!==task||err.name==='RenderingCancelledException')return;
+        const retry=document.createElement('button');retry.textContent='แสดงหน้าไม่ได้ · ลองอีกครั้ง';
+        retry.onclick=()=>{v.loading.textContent='กำลังเปิดหน้า…';draw(v)};v.loading.replaceChildren(retry);
+      }finally{if(v.task===task){v.rendering=false;v.task=null}}
+    }
+    async function mini(v){
+      if(dead||v.miniDone||v.small||v.rendering&&!v.rendered)return;
+      const initial=base(v),viewport=v.page.getViewport({scale:192/initial.width,rotation:initial.rotation});
+      const c=document.createElement('canvas');c.width=192;c.height=Math.max(1,Math.min(1500,Math.round(viewport.height)));
+      let task;
+      try{
+        const ctx=c.getContext('2d');
+        if(v.rendered)ctx.drawImage(v.canvas,0,0,c.width,c.height);
+        else{
+          task=v.small=v.page.render({viewport,canvasContext:ctx});await task.promise;
+          if(dead||task!==v.small)return;
+        }
+        v.thumb.replaceWith(c);v.thumb=c;v.miniDone=true;
+      }catch(_){}finally{if(task===v.small)v.small=null}
+    }
+    function fit(){
+      const vp=base(views[idx]),w=Math.max(100,area.clientWidth-(area.clientWidth<580?24:56)),h=Math.max(120,area.clientHeight-38);
+      return Math.max(.04, Math.min(4, mode==='auto'?Math.min(w,edit?910:990)/views.reduce((a,v)=>Math.max(a,base(v).width),vp.width):mode==='page'?Math.min(w/vp.width,h/vp.height):w/vp.width));
+    }
+    function displayScale(){
+      if(edit)state.currentScale=scale;
+      get('zoom-label').textContent=Math.round(scale*100)+'%';
+      get('quick-pdf-fit').setAttribute('aria-pressed',String(mode==='width'));
+      get('fit411').setAttribute('aria-pressed',String(mode==='page'));
+      get('zoom-in').disabled=scale>=4;get('zoom-out').disabled=scale<=.2;
+    }
+    function rescale(next,step=0,rotate=false,navigating=false){
+      if(dead||!ready||root.dataset.busy)return;
+      mode=next;
+      const here=views[idx].shell.getBoundingClientRect(),box=area.getBoundingClientRect();
+      const y=(box.top+area.clientHeight*.4-here.top)/here.height,x=(box.left+area.clientWidth/2-here.left)/here.width;
+      if(rotate)angle=(angle+90)%360;
+      const s=step?Math.min(4,Math.max(.2,scale+step)):fit();
+      const old=scale;scale=s;displayScale();
+      if(Math.abs(old-scale)<.00001&&!rotate){if(next==='page'&&!navigating)jump(idx);return}
+      const stamps=edit&&state.stampsInitialized?captureStampPlacements():[];
+      let widest=0;
+      observer?.disconnect();
+      for(const v of views){
+        discard(v);
+        const blank=document.createElement('canvas');blank.width=blank.height=1;blank.className=v.canvas.className;
+        v.canvas.replaceWith(blank);v.canvas=blank;
+        if(rotate){v.small?.cancel();v.small=null;v.miniDone=false;v.thumb.width=1}
+        dimension(v);widest=Math.max(widest,v.viewport.width);
+      }
+      holder.style.width=widest+'px';
+      if(stamps.length){restoreStampPlacements(stamps);if(state.selectedStamp)updateStampPageTarget(state.selectedStamp)}
+      const now=views[idx].shell.getBoundingClientRect();
+      area.scrollTop+=now.top-box.top+(rotate||mode==='page'||here.top>=box.top-2?-14:y*now.height-area.clientHeight*.4);
+      area.scrollLeft+=now.left-box.left+(rotate ? .5 : x)*now.width-area.clientWidth/2;
+      commandedTop=area.scrollTop;draw(views[idx]);watch();
+    }
+    bind('zoom-in',()=>rescale('manual',.15));bind('zoom-out',()=>rescale('manual',-.15));
+    bind('fit411',()=>rescale('page'));bind('quick-pdf-fit',()=>rescale('width'));
+    if(!edit){
+      bind('rotate411',()=>rescale(mode==='manual'?'auto':mode,0,true));
+      area.ondblclick=()=>rescale(mode==='width'?'page':'width');
+    }
+    function watch(){
+      thumbs?.disconnect();
+      views.forEach(v=>{observer?.observe(v.shell);thumbs?.observe(v.thumb.parentNode)});
+    }
+    // Give page one priority. Request metadata in small batches without rasterizing all pages.
+    let batch=[];
+    for(let n=1;n<=total;n++){
+      if(!batch.length){
+        const amount=n===1?1:Math.min(total-n+1,6);
+        batch=await Promise.all(Array.from({length:amount},(_,offset)=>pdf.getPage(n+offset)));
+        if(dead)return;
+      }
+      const page=batch.shift();
+      const shell=document.createElement('section'),canvas=document.createElement('canvas'),loading=document.createElement('div'),
+      btn=document.createElement('button'),thumb=document.createElement('canvas');
+      shell.className=edit?'pdf-page-shell':'sheet411 quick-pdf-page411';
+      shell.dataset.pageIndex=n-1;shell.setAttribute('aria-label','หน้า '+n+' จาก '+total);
+      canvas.className=edit?'pdf-page-canvas':'quick-pdf-canvas411';canvas.width=canvas.height=1;
+      loading.className='waiting411';loading.textContent='กำลังเปิดหน้า '+n+'…';shell.append(canvas,loading);
+      host.append(shell);btn.dataset.jump=n-1;btn.append(thumb,'หน้า '+n);nav.append(btn);
+      if(edit)get('page410').add(new Option(n,n-1));
+      const v={page,pageIndex:n-1,pageNumber:n,shell,canvas,loading,thumb,rendered:false,rendering:false};views.push(v);
+      if(n===1){scale=fit();displayScale()}
+      dimension(v);
+      if(n===1){holder.style.width=v.viewport.width+'px';current(0,true);await draw(v);if(dead)return;Swal.close()}
+    }
+    holder.style.width=views.reduce((a,v)=>Math.max(a,v.viewport.width),0)+'px';
+    ready=true;current(0,true);if(Math.abs(fit()-scale)>.00001)rescale('auto');
+    if(window.IntersectionObserver){
+      observer=new IntersectionObserver(entries=>{
+        for(const entry of entries){
+          const v=views[+entry.target.dataset.pageIndex];
+          if(entry.isIntersecting)draw(v);
+          else if(!dead&&Math.abs(idx-v.pageIndex)>1&&v.rendered)discard(v);
+        }
+      },{root:area,rootMargin:'650px 0px'});
+      thumbs=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting)mini(views[+e.target.dataset.jump])},{root:nav,rootMargin:'140px'});
+      watch();
+    }
+    area.addEventListener('scroll',()=>{
+      cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{
+        if(dead)return;track();
+        if(!observer)views.slice(Math.max(0,idx-1),idx+3).forEach(draw);
+        for(const v of views)if((v.rendered||v.rendering)&&Math.abs(v.pageIndex-idx)>3){
+          const r=v.shell.getBoundingClientRect(),a=area.getBoundingClientRect();
+          if(r.bottom<a.top-650||r.top>a.bottom+650)discard(v);
+        }
+      });
+    },opts);
+    if(views[1])draw(views[1]);
+    if(!observer)views.slice(0,3).forEach(draw);
+    resize=new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(()=>{if(mode!=='manual')rescale(mode)},100)});
+    resize.observe(area);
+    single.addEventListener('change',()=>{navState(!single.matches&&total>1);root.classList.remove('panel411')},opts);
+    document.addEventListener('keydown',e=>{
+      if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||root.dataset.busy||document.querySelector('.swal2-container,.handwriting-backdrop,#stamp-tool-menu')||e.target.closest('input,select,textarea,[contenteditable]'))return;
+      if(e.key==='Escape'){
+        if(root.classList.contains('panel411'))get('panelToggle411')?.click();
+        else if(root.classList.contains('preview410'))get('preview410').click();
+        else get(edit?'workspace-close':'quick-pdf-close').click();
+      }else if(['ArrowRight','ArrowLeft','PageDown','PageUp'].includes(e.key)){
+        e.preventDefault();jump(idx+(['ArrowRight','PageDown'].includes(e.key)?1:-1));
+      }
+    },opts);
+  }
+
+  async function openQuickDocumentViewer(docId){
+    if(document.querySelector('.w411'))return;
+    const doc=findDoc(docId);
+    if(!doc)return Swal.fire('ไม่พบเอกสาร','กรุณารีเฟรชหน้าแล้วลองใหม่','warning');
+    const session=state.token,start=performance.now();
+    let viewer,pdf;
+    function close(){
+      viewer?.dispose411?.();viewer?.remove();pdf?.destroy().catch(()=>{});resumeDashboard406_();
+    }
+    loading('กำลังเปิดเอกสาร…');
+    try{
+      const [result]=await Promise.all([getDocumentFileQuick_(docId),window.wmkEnsureLibraries(['pdfjs'])]);
+      if(!result?.file?.base64)throw Error('ไม่พบข้อมูล PDF');
+      const data=result.file.base64;
+      pdf=await pdfjsLib.getDocument({...pdfOptions410,data:base64ToUint8Array(data)}).promise;
+      if(session!==state.token||document.querySelector('.w411')){await pdf.destroy();return}
+      recordExactPageCount_(docId,pdf.numPages);
+      viewer=document.createElement('div');viewer.className='quick-pdf-viewer w411';
+      viewer.innerHTML=bar411(doc,'เปิดอ่าน')+`<div class="stage411"><nav id="thumbs410" aria-label="ภาพย่อ"></nav>
+        <div id="quick-pdf-scroll" tabindex="0" aria-label="พื้นที่อ่านหนังสือ"><div class="holder411"><div id="quick-pdf-pages"></div></div></div></div>`;
+      document.body.append(viewer);
+      viewer.querySelector('#quick-pdf-close').onclick=close;
+      viewer.querySelector('#quick-pdf-download').onclick=()=>downloadBase64(data,buildDocumentDownloadFileName(doc),'application/pdf');
+      viewer.querySelector('#print411').onclick=()=>{
+        const url=URL.createObjectURL(new Blob([base64ToUint8Array(data)],{type:'application/pdf'}));
+        const tab=window.open(url,'_blank');
+        if(tab){tab.opener=null;tab.addEventListener('load',()=>{try{tab.print()}catch(_){}},{once:true})}
+        else viewer.querySelector('#quick-pdf-download').click();
+        setTimeout(()=>URL.revokeObjectURL(url),120000);
+      };
+      await mountPages411(viewer,pdf,false,start);
+    }catch(error){if(viewer&&!viewer.isConnected)return;close();quickPdfCache.delete(docId);showError(error)}
+  }
+
 ;window.__WMK_MODULE_READY__ = window.__WMK_MODULE_READY__ || Object.create(null); window.__WMK_MODULE_READY__.notifications = true;
