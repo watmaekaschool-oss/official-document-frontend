@@ -39,13 +39,12 @@
   function acknowledge(docId) { return enqueueAck_([docId], false); }
 
   function acknowledgeAllPendingDocuments() {
-    const ids = state.inboxDocs.filter(doc => doc.recipients?.some(
-      row => row.userId === state.user.userId && !row.acknowledgedAt
-    )).map(doc => doc.docId);
+    const ids=state.inboxDocs.filter(doc=>doc.myRecipient?.userId===state.user.userId&&!doc.myRecipient.acknowledgedAt).map(doc=>doc.docId);
     return enqueueAck_(ids, true);
   }
 
-  function enqueueAck_(ids, batch) {
+  function enqueueAck_(ids,batch){
+    if(!window.__WMK_MODULE_READY__?.documents)return window.wmkEnsureModules410(['documents']).then(()=>enqueueAck_(ids,batch));
     if (!state.user?.signatureConfigured) {
       return Swal.fire('ยังไม่มีลายเซ็น', 'กรุณาส่งลายเซ็นต์ให้ผู้ดูแลระบบ', 'warning');
     }

@@ -68,7 +68,7 @@
     window.Swal?.close();
     document.querySelectorAll('.modal-backdrop,.settings-backdrop,.wmk-worklinks-overlay,.stamp-tool-backdrop,.handwriting-backdrop,.office410').forEach(el=>el.remove());
     state.adminUsers=[];state.allUsers=[];state.revision='';state.handwritingHistory=[];state.handwritingDataUrl='';state.handwritingTarget=null;
-    invalidateQuickFiles_();
+    invalidateQuickFiles_();window.clearDocumentDetailsCache_?.();
     dashboardRequest_ = null;backoff410=nextPoll410=0;wmkPaperSummary_=null;wmkPaperLastPoll_=0;
     dashboardLastSyncAt_ = 0;
     dashboardDataSignature_ = '';
@@ -76,7 +76,7 @@
     clearTimeout(remoteRefreshTimer_);
     remoteRefreshTimer_ = null;
     lastRemoteRefresh_ = 0;
-    state.appSettings = state.displaySettings = null;
+    state.appSettings = state.displaySettings = null;state.appSettingsPromise=null;state.auditMetaRevision='';state.auditMetaPromise=null;
     state.allDocs = []; state.inboxDocs = []; state.actionDocs = [];
     state.completedDocs = []; state.acknowledgedDocs = [];
     docByIdMap_.clear();
@@ -93,9 +93,9 @@
     data.push({name,ms:Math.round(performance.now()-start)});
     if(data.length>150)data.shift();
   }
-  let presentation410={},mediaUrls410=[],loginTimer410,loginCleanup410;
+  let presentation410={},mediaUrls410=[],loginTimer410,loginVideoTimer410,loginCleanup410;
   function releaseLogin410(){
-    clearInterval(loginTimer410);
+    clearInterval(loginTimer410);clearTimeout(loginVideoTimer410);loginVideoTimer410=null;
     loginCleanup410?.();loginCleanup410=null;
     mediaUrls410.splice(0).forEach(url=>URL.revokeObjectURL(url));
   }
@@ -104,10 +104,13 @@
     try{if(token)sessionStorage.setItem('officialDocToken',token);else sessionStorage.removeItem('officialDocToken');}catch(_){}
   }
   const modules410=new Map();
-  function workspaceModules410(){
-    return Promise.all(['dashboard','documents','acknowledgement','notifications','pdf-editor','settings','office'].map(name=>{
-      if(window.__WMK_MODULE_READY__?.[name])return;
-      if(!modules410.has(name)) modules410.set(name,new Promise((resolve,reject)=>{
+  const moduleAllowlist410=new Set(['dashboard','acknowledgement','office','documents','notifications','pdf-editor','settings']);
+  function workspaceModules410(names){
+    const requested=Array.isArray(names)?[...new Set(names)]:['dashboard','acknowledgement','office'];
+    return Promise.all(requested.map(name=>{
+      if(!moduleAllowlist410.has(name))return Promise.reject(Error('ไม่อนุญาตให้โหลดโมดูล '+name));
+      if(window.__WMK_MODULE_READY__?.[name])return Promise.resolve();
+      if(!modules410.has(name))modules410.set(name,new Promise((resolve,reject)=>{
         const el=document.createElement('script');
         el.src=boot410.base+'/assets/js/'+name+'.js?v='+encodeURIComponent(boot410.frontendVersion);
         el.async=false;
@@ -118,6 +121,8 @@
       return modules410.get(name);
     }));
   }
+  window.wmkEnsureModules410=workspaceModules410;
+  window.wmkRunModule410=(name,callback)=>workspaceModules410([name]).then(()=>callback()).catch(error=>{showError(error);throw error;});
   function renderLogin(){
     releaseLogin410();
     root.innerHTML=`
@@ -130,7 +135,7 @@
       </section>
       <section class="access410" id="login-form">
         <time id="time410"></time><div>
-        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.9.0</span>
+        <span class="eyebrow410">WMK &nbsp; • &nbsp; 4.9.1</span>
         <h2 id="system410">ระบบสารบรรณอิเล็กทรอนิกส์</h2>
         <p id="intro410">เลือกชื่อของคุณเพื่อเปิดหน้าทำงาน</p>
         <p id="notice410" hidden></p>
@@ -176,15 +181,14 @@
     find.onkeydown=e=>{if(e.key==='ArrowDown')list.querySelector('button:not([hidden])')?.focus();};
     async function openProfile(slot) {
       if(busy||!menu||!gate.isConnected)return;
-      waiting(true);error.textContent='';loading('กำลังเปิดหน้าทำงาน');
+      const loginStarted=performance.now();waiting(true);error.textContent='';loading('กำลังเปิดหน้าทำงาน');
       let issued='';
       try{
-        workspaceModules410().catch(()=>{});
         const res=await gasCall('chooseWmkProfile410',menu.listId,slot,webClientInfo_());
         if(!res?.success||!res.token||!res.user)throw Error('เปิดบัญชีไม่ได้ กรุณาลองอีกครั้ง');
-        issued=res.token;
+        metric410('login.select',loginStarted);issued=res.token;
         if(!gate.isConnected){gasCall('logout',issued).catch(()=>{});return;}
-        state.token=issued;state.user=res.user;
+        state.token=issued;state.user=res.user;state.appSettings=null;state.appSettingsPromise=null;state.revision='';state.auditMetaRevision='';
         state.tab=normalizedRoleKey()==='ครู'?'inbox':isSystemDocumentAdmin()?'all':'action';
         await loadDashboard();
         if(state.token===issued){storeToken410(issued);Swal.close();}
@@ -221,7 +225,6 @@
         waiting(false);choose.hidden=true;box.hidden=false;find.hidden=menu.profiles.length<6;
         filter();list.scrollTop=0;
         if(matchMedia('(max-width:760px)').matches)box.scrollIntoView({block:'nearest'});
-        workspaceModules410().catch(()=>{});
       }catch(err){
         if(gate.isConnected)startOver(err.message||'โหลดรายชื่อไม่ได้');
       }
@@ -236,33 +239,40 @@
       show('help410',cfg.SUPPORT_CONTACT);
       show('status410',cfg.SHOW_SYSTEM_STATUS?(cfg.ready?'● เชื่อมต่อระบบแล้ว':'ยังไม่พร้อมให้บริการ'):'');
       $410('time410').hidden=!cfg.SHOW_CLOCK;
-      const media=async(key,id)=>{
-        if(!cfg.media.includes(key))return;
+      const applyMedia=(key,id,file)=>{
+        if(!file||!gate.isConnected)return;
         try{
-          const file=await gasCall('getLoginMedia',key);
-          if(!file||!gate.isConnected)return;
           const data=Uint8Array.from(atob(file.data),ch=>ch.charCodeAt(0));
           const url=URL.createObjectURL(new Blob([data],{type:file.mime}));mediaUrls410.push(url);
           if(id==='icon'){
             const icon=document.querySelector('link[rel=icon]')||document.createElement('link');
             icon.rel='icon';icon.href=url;document.head.append(icon);return;
           }
-          const el=$410(id);
-          el.onerror=()=>{el.hidden=true;};
+          const el=$410(id);el.onerror=()=>{el.hidden=true;};
           if(id==='video410'){
-            const pause=$410('pause410');
-            el.muted=cfg.VIDEO_MUTED;el.loop=cfg.VIDEO_LOOP;
+            const pause=$410('pause410');el.muted=cfg.VIDEO_MUTED;el.loop=cfg.VIDEO_LOOP;
             el.onplaying=()=>{el.hidden=false;pause.hidden=false;pause.textContent='หยุดวิดีโอ';};
-            el.onpause=()=>pause.textContent='เล่นวิดีโอ';
-            el.onerror=()=>{pause.hidden=el.hidden=true;};
-            pause.onclick=()=>el.paused?el.play().catch(()=>el.onerror()):el.pause();
-            el.src=url;
-            try{await el.play();}catch(_){if(!el.error){pause.hidden=false;pause.textContent='เล่นวิดีโอ';}}
+            el.onpause=()=>pause.textContent='เล่นวิดีโอ';el.onerror=()=>{pause.hidden=el.hidden=true;};
+            pause.onclick=()=>el.paused?el.play().catch(()=>el.onerror()):el.pause();el.src=url;
+            el.play().catch(()=>{if(!el.error){pause.hidden=false;pause.textContent='เล่นวิดีโอ';}});
           }else{el.src=url;el.hidden=false;}
         }catch(_){/* retain the poster or school colours */}
       };
-      media('LOGIN_POSTER_FILE_ID','poster410');media('LOGIN_LOGO_FILE_ID','logo410');media('LOGIN_FAVICON_FILE_ID','icon');
-      if(cfg.VIDEO_ENABLED)setTimeout(()=>{if(gate.isConnected)media('LOGIN_VIDEO_FILE_ID','video410');},400);
+      const imageKeys=['LOGIN_POSTER_FILE_ID','LOGIN_LOGO_FILE_ID','LOGIN_FAVICON_FILE_ID'].filter(key=>Array.isArray(cfg.media)&&cfg.media.includes(key));
+      if(imageKeys.length)gasCall('getLoginMediaBundle',imageKeys).then(bundle=>{
+        if(!gate.isConnected)return;
+        applyMedia('LOGIN_POSTER_FILE_ID','poster410',bundle?.LOGIN_POSTER_FILE_ID);
+        applyMedia('LOGIN_LOGO_FILE_ID','logo410',bundle?.LOGIN_LOGO_FILE_ID);
+        applyMedia('LOGIN_FAVICON_FILE_ID','icon',bundle?.LOGIN_FAVICON_FILE_ID);
+      }).catch(()=>{});
+      if(cfg.VIDEO_ENABLED&&Array.isArray(cfg.media)&&cfg.media.includes('LOGIN_VIDEO_FILE_ID')){
+        const loadVideo=()=>{
+          if(!gate.isConnected||!box.hidden)return;
+          gasCall('getLoginMedia','LOGIN_VIDEO_FILE_ID').then(file=>applyMedia('LOGIN_VIDEO_FILE_ID','video410',file)).catch(()=>{});
+        };
+        if('requestIdleCallback' in window)window.requestIdleCallback(()=>{loginVideoTimer410=setTimeout(loadVideo,1200);},{timeout:5000});
+        else loginVideoTimer410=setTimeout(loadVideo,4500);
+      }
     }).catch(()=>{if(gate.isConnected)$410('status410').textContent='โหลดการตั้งค่าไม่ได้ • ลองเข้าสู่ระบบอีกครั้ง';});
   }
 
@@ -336,8 +346,7 @@
   }
 
   // WMK V10.16: polling is best-effort; browsers may suspend timers for hidden tabs.
-  const WMK_SYNC_INTERVAL_MS = 4000;
-  let backoff410=0, nextPoll410=0;
+  let backoff410=0, nextPoll410=0,lastUserActivity410=Date.now();
   let dashboardRequest_ = null;
   let remoteRefreshTimer_ = null;
   let lastRemoteRefresh_ = 0;
@@ -373,6 +382,36 @@
     } catch (_) { /* Keep polling when storage is unavailable. */ }
   }
 
+  async function loadDashboardAuditMeta_(){
+    const token=state.token,revision=state.revision;
+    if(!token||!state.user||!revision||state.auditMetaRevision===revision)return;
+    if(state.auditMetaPromise)return state.auditMetaPromise;
+    const ids=(state.allDocs||[]).map(d=>d.docId).filter(Boolean);
+    const request=gasCall('getDashboardAuditMeta',token,state.auditMetaRevision,ids).then(result=>{
+      if(token!==state.token||!state.user)return;
+      if(result?.unchanged){state.auditMetaRevision=result.revision||revision;return;}
+      if(result?.stale||result?.revision!==state.revision)return;
+      const meta=result.byDoc||{};
+      (state.allDocs||[]).forEach(doc=>{
+        const value=meta[doc.docId];if(!value)return;
+        doc.referenceNo=value.referenceNo||'';doc.due49=value.due49||'';doc.step49=value.step49||'';
+        doc.closed49=value.closed49||'';doc.remindedAt=value.remindedAt||'';
+        if(value.dispatchType)doc.dispatchType=value.dispatchType;
+      });
+      state.auditMetaRevision=result.revision;
+      const tracking=document.getElementById('tracking49');
+      if(tracking)tracking.dispatchEvent(new Event('refresh49'));
+      if(!document.querySelector('.office410,.settings-backdrop,.modal-backdrop,#workspace-view,.quick-pdf-viewer,.swal2-container')){
+        if(typeof renderDocumentRows==='function')renderDocumentRows();
+        window.repaintDesk450?.();
+      }
+    }).catch(error=>{
+      if(token===state.token)console.warn('WMK dashboard audit metadata unavailable',error?.message||error);
+    }).finally(()=>{if(state.auditMetaPromise===request)state.auditMetaPromise=null;});
+    state.auditMetaPromise=request;return request;
+  }
+  window.ensureDashboardAuditMeta_=loadDashboardAuditMeta_;
+
   // One reader per session. A write while reading needs a fresh snapshot,
   // whereas simultaneous timer/focus events can share the existing request.
   function requestDashboard_(silent, afterWrite) {
@@ -395,7 +434,8 @@
         try {
           const known=job.silent&&!afterWrite&&!job.forceFull&&state.revision&&(state.tab==='telegram'||!deferredPaint406_||document.querySelector('.modal-backdrop,.office410,.settings-backdrop,#workspace-view,.swal2-container,.quick-pdf-viewer'))?state.revision:'';
           const start=performance.now();
-          [result]=await Promise.all([gasCall('getDashboardDocuments', token,known,'wmk450','wmk49'),workspaceModules410()]);
+          const modulesReady=window.__WMK_MODULE_READY__?.dashboard&&window.__WMK_MODULE_READY__?.acknowledgement&&window.__WMK_MODULE_READY__?.office?Promise.resolve():workspaceModules410(['dashboard','acknowledgement','office']);
+          [result]=await Promise.all([gasCall('getDashboardDocuments',token,known,'wmk450','wmk49'),modulesReady]);
           if(job!==dashboardRequest_||token!==state.token)return;
           if(result.delta49){
             const dict=new Map(state.allDocs.map(d=>[d.docId,d]));
@@ -419,6 +459,10 @@
           } else {
             applyDashboardResponse_(result,job.silent);
             state.revision=result.revision;
+          }
+          if(state.auditMetaRevision!==state.revision){
+            const scheduleAudit=()=>{if(state.token===job.token)loadDashboardAuditMeta_();};
+            if('requestIdleCallback' in window)window.requestIdleCallback(scheduleAudit,{timeout:3000});else setTimeout(scheduleAudit,1200);
           }
         }
       } while (job.dirty);
@@ -532,11 +576,20 @@
     }
   }
 
+  ['pointerdown','keydown','touchstart','input'].forEach(type=>document.addEventListener(type,()=>{lastUserActivity410=Date.now();},{passive:true,capture:true}));
   function startDashboardSync_() {
-    if (dashboardSyncTimer_) return;
-    dashboardSyncTimer_ = window.setInterval(() => {
-      if (!document.hidden && navigator.onLine) syncDashboardSilently_();
-    }, WMK_SYNC_INTERVAL_MS);
+    if(dashboardSyncTimer_)return;
+    const schedule=()=>{
+      if(!state.user){dashboardSyncTimer_=null;return;}
+      const active=Date.now()-lastUserActivity410<30000;
+      const delay=active?5000:15000;
+      dashboardSyncTimer_=window.setTimeout(async()=>{
+        dashboardSyncTimer_=null;
+        if(!document.hidden&&navigator.onLine)await syncDashboardSilently_();
+        schedule();
+      },delay);
+    };
+    schedule();
   }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.user) syncDashboardSilently_(true);
@@ -548,16 +601,19 @@
   window.addEventListener('offline', () => updateDashboardSyncIndicator_('ออฟไลน์ • แสดงข้อมูลล่าสุดที่โหลดไว้', true));
 
   async function loadDashboard(afterWrite = false) {
-    const token = state.token;
+    const dashboardStarted=performance.now(),token=state.token;
     if (afterWrite) notifyDashboardChange_();
-    await requestDashboard_(false, afterWrite);
-    if (!token || state.token !== token) return;
+    await requestDashboard_(false,afterWrite);
+    if(!token||state.token!==token)return;
+    metric410('dashboard.ready',dashboardStarted);
     maybeOpenDeepLinkedDocument_();
     startDashboardSync_();
-    if (!state.appSettings && (isClericalUser()||isSystemDocumentAdmin())) {
-      gasCall('getApplicationSettings', token,true)
-        .then(settings => { if (token === state.token && !state.appSettings) state.appSettings = settings || state.appSettings; })
-        .catch(() => {});
+    if (!state.appSettings && (isClericalUser()||isSystemDocumentAdmin()) && !state.appSettingsPromise) {
+      const request=gasCall('getApplicationSettings',token,true,'wmk491')
+        .then(settings=>{if(token===state.token)state.appSettings=settings||state.appSettings;return settings;})
+        .catch(()=>null)
+        .finally(()=>{if(state.appSettingsPromise===request)state.appSettingsPromise=null;});
+      state.appSettingsPromise=request;
     }
   }
 
@@ -570,8 +626,8 @@
       const doc = findDoc(docId);
       if (doc) {
         const isActionDoc = (state.actionDocs || []).some((item) => item.docId === docId);
-        if (isActionDoc) openWorkspace(docId, false);
-        else openQuickDocumentViewer(docId);
+        if (isActionDoc) window.wmkRunModule410('pdf-editor',()=>openWorkspace(docId,false)).catch(()=>{});
+        else window.wmkRunModule410('notifications',()=>openQuickDocumentViewer(docId)).catch(()=>{});
       } else {
         Swal.fire('ไม่พบเอกสาร', 'เอกสารจากการแจ้งเตือนอาจถูกย้ายสถานะ หรือบัญชีนี้ไม่ได้เป็นผู้รับ กรุณาค้นหาจากเลขรับ', 'info');
       }

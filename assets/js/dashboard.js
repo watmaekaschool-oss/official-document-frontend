@@ -36,7 +36,7 @@
     const t=bangkokDateParts_(a);return t?String(t.year+543+(t.month>=10?1:0)):'';
   }
   function normalize450(s){return String(s||'').toLowerCase().replace(/[๐-๙]/g,x=>String(x.charCodeAt(0)-3664)).replace(/\s/g,'')}
-  function userAck450(d){return d.recipients?.find(r=>r.userId===state.user.userId)}
+  function userAck450(d){return d.myRecipient?.userId===state.user.userId?d.myRecipient:d.recipients?.find(r=>r.userId===state.user.userId)}
   function stats450(){
     return navItems450().map(([key,label,docs])=>`<button type="button" data-go-tab="${key}" aria-pressed="${key===state.tab}"><i>${glyph450(key)}</i><span>${label}<b data-count450="${key}">${fmt450(docs.length)}</b></span></button>`).join('');
   }
@@ -123,7 +123,7 @@
           ${clerk?tool('compactLinks450','link','ลิงก์งาน'):''}
           ${tool('compactPaper450','leaf','สถิติการใช้กระดาษ')}
         </div>
-        <small>WMK SARABAN &nbsp; 4.9.0</small>
+        <small>WMK SARABAN &nbsp; 4.9.1</small>
       </nav>
       <section class="board450" id="list450" data-tab="${state.tab}">
         <div class="intro450"><div><h1>${title}</h1><small id="wmk-sync-indicator">อัปเดตข้อมูลอัตโนมัติ</small></div>
@@ -139,7 +139,7 @@
         <div class="table-wrap"><table aria-label="รายการหนังสือราชการ"><thead><tr><th>เลขรับ / วันที่</th><th>เรื่องและหน่วยงานผู้ส่ง</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead><tbody id="document-tbody"></tbody></table></div>
         <div id="document-pagination" aria-label="แบ่งหน้า"></div></section>
       </section>${rail410()}</main></div>`;
-    document.documentElement.dataset.frontendVersion='v4.9.0';
+    document.documentElement.dataset.frontendVersion='v4.9.1';
     $410('quick451-0').onclick=()=>filterRegister451('all',bangkokDateParts_(new Date()).key);
     $410('quick451-1').onclick=()=>filterRegister451('urgent');
     $410('quick451-2').onclick=()=>filterRegister451(teacher?'notified':'incomplete');
@@ -172,13 +172,19 @@
     $410('toggleRail410').addEventListener('click',()=>main.classList.remove('menu450'));
     $410('wmk-sidebar-home').onclick=()=>choose450(items[0][0],true);
     root.querySelectorAll('[data-go-tab],button[data-tab]').forEach(b=>b.onclick=()=>choose450(b.dataset.goTab||b.dataset.tab));
-    $410('who450').onclick=$410('settings-btn').onclick=openSettingsPanel;
+    const openSettings=()=>window.wmkRunModule410('settings',()=>openSettingsPanel()).catch(()=>{});
+    $410('who450').onclick=$410('settings-btn').onclick=openSettings;
+    ['settings-btn','who450','wmk-sidebar-download','wmk-worklinks-btn'].forEach(id=>{
+      const button=$410(id);if(button){const warm=()=>window.wmkEnsureModules410?.(['settings']).catch(()=>{});button.addEventListener('pointerenter',warm,{once:true});button.addEventListener('focus',warm,{once:true});}
+    });
+    ['upload-btn'].forEach(id=>{const button=$410(id);if(button){const warm=()=>window.wmkEnsureModules410?.(['documents']).catch(()=>{});button.addEventListener('pointerenter',warm,{once:true});button.addEventListener('focus',warm,{once:true});}});
+    const telegramButton=$410('wmk-telegram-tab');if(telegramButton){const warm=()=>window.wmkEnsureModules410?.(['notifications']).catch(()=>{});telegramButton.addEventListener('pointerenter',warm,{once:true});telegramButton.addEventListener('focus',warm,{once:true});}
     $410('wmk-paper-counter').onclick=openWmkPaperStats_;refreshWmkPaperStats_();
-    $410('wmk-sidebar-download').onclick=openDownloadCenter;
+    $410('wmk-sidebar-download').onclick=()=>window.wmkRunModule410('settings',()=>openDownloadCenter()).catch(()=>{});
     if(clerk){
-      $410('upload-btn').onclick=openUploadModal;
-      $410('wmk-worklinks-btn').onclick=openWorkLinksModal;
-      $410('wmk-telegram-tab').onclick=()=>choose450('telegram');
+      $410('upload-btn').onclick=()=>window.wmkRunModule410('documents',()=>openUploadModal()).catch(()=>{});
+      $410('wmk-worklinks-btn').onclick=()=>window.wmkRunModule410('settings',()=>openWorkLinksModal()).catch(()=>{});
+      $410('wmk-telegram-tab').onclick=()=>window.wmkRunModule410('notifications',()=>choose450('telegram')).catch(()=>{});
       if(state.tab==='telegram')$410('wmk-telegram-tab').setAttribute('aria-current','page');
     }
     $410('refresh-btn').onclick=()=>requestDashboard_(false,true).catch(showError);
@@ -495,7 +501,7 @@
       return `<tr data-key="${id}">
         <td><strong>${escapeHtml(d.recvNo)}</strong><small>${d.createdAt?escapeHtml(new Date(d.createdAt).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Bangkok'})):'—'}</small></td>
         <td>${urgent?'<em class="urgent450">ด่วน</em>':''}${d.remindedAt?'<em class="urgent450">เตือนซ้ำ</em>':''}${cmd('detailBtn410 subject450',escapeHtml(d.subject))}
-        <small>${d.referenceNo?escapeHtml(d.referenceNo)+' · ':''}${escapeHtml(d.fromSender)} ${d.attachments?.length?' · '+d.attachments.length+' ไฟล์':''}</small>
+        <small>${d.referenceNo?escapeHtml(d.referenceNo)+' · ':''}${escapeHtml(d.fromSender)} ${d.attachmentCount?' · '+d.attachmentCount+' ไฟล์':''}</small>
         ${d.operationMode||d.dispatchMode||d.dispatchType?'<small>'+escapeHtml([d.operationMode,d.dispatchMode||d.dispatchType].filter(Boolean).join(' · '))+'</small>':''}
         ${d.due49&&!finished?'<small class="when49">ครบกำหนด '+escapeHtml(deskTools49.date(d.due49))+'</small>':''}
         ${stamp?'<small>'+escapeHtml(stamp)+'</small>':''}</td>
@@ -504,7 +510,7 @@
         <td><div class="actions450">${action}${cmd('view-doc-btn','เปิดอ่าน','file')}${ack}
         <details class="wmk-smart-more"><summary aria-label="เพิ่มเติม">•••</summary><div>
         ${cmd('detailBtn410','ข้อมูลและเส้นทาง','action')}
-        ${cmd('attachment-btn','ไฟล์แนบ / รวม PDF ('+(d.attachments||[]).length+')','clip')}
+        ${cmd('attachment-btn','ไฟล์แนบ / รวม PDF ('+Number(d.attachmentCount||0)+')','clip')}
         ${isClericalUser()&&total?cmd('reminder-doc-btn','แจ้งเตือน Telegram','send'):''}
         ${total?cmd('ack-status-btn','ติดตามผู้รับ','people'):''}</div></details></div></td></tr>`;
     });
@@ -568,24 +574,38 @@
       if (parentMenu) parentMenu.open = false;
       if (!button.dataset.docId) return;
       if(button.classList.contains('detailBtn410'))return detail410(button.dataset.docId);
-      if (button.classList.contains('action-doc-btn')) return openWorkspace(button.dataset.docId, true);
-      if (button.classList.contains('admin-edit-doc-btn')) return openSystemAdminDocumentEditor(button.dataset.docId);
-      if (button.classList.contains('view-doc-btn')) return openQuickDocumentViewer(button.dataset.docId);
+      if (button.classList.contains('action-doc-btn')) return window.wmkRunModule410('pdf-editor',()=>openWorkspace(button.dataset.docId,true)).catch(()=>{});
+      if (button.classList.contains('admin-edit-doc-btn')) return window.wmkRunModule410('notifications',()=>openSystemAdminDocumentEditor(button.dataset.docId)).catch(()=>{});
+      if (button.classList.contains('view-doc-btn')) return window.wmkRunModule410('notifications',()=>openQuickDocumentViewer(button.dataset.docId)).catch(()=>{});
       if (button.classList.contains('acknowledge-btn')) return reviewAck450([button.dataset.docId],false);
-      if (button.classList.contains('ack-status-btn')) return showAckStatus(button.dataset.docId);
-      if (button.classList.contains('attachment-btn')) return openAttachments(button.dataset.docId);
-      if (button.classList.contains('reminder-doc-btn')) return openTelegramManualModal();
+      if (button.classList.contains('ack-status-btn')) return window.wmkRunModule410('notifications',()=>showAckStatus(button.dataset.docId)).catch(()=>{});
+      if (button.classList.contains('attachment-btn')) return window.wmkRunModule410('notifications',()=>openAttachments(button.dataset.docId)).catch(()=>{});
+      if (button.classList.contains('reminder-doc-btn')) return window.wmkRunModule410('notifications',()=>openTelegramManualModal()).catch(()=>{});
     });
 
-    tbody.addEventListener('focusin', (event) => {
-      const btn = event.target.closest('.view-doc-btn');
-      if (btn?.dataset?.docId) prefetchDocumentFile_(btn.dataset.docId);
+    let intentTimer=null,intentButton=null;
+    const warmDocumentIntent=btn=>{
+      if(!btn?.dataset?.docId)return;
+      const module=btn.classList.contains('action-doc-btn')?'pdf-editor':'notifications';
+      window.wmkEnsureModules410?.([module]).catch(()=>{});
+      prefetchDocumentFile_(btn.dataset.docId,btn.classList.contains('action-doc-btn'));
+    };
+    tbody.addEventListener('pointerover',event=>{
+      if(event.pointerType==='touch')return;
+      const btn=event.target.closest('.view-doc-btn,.action-doc-btn');
+      if(!btn||btn.contains(event.relatedTarget))return;
+      clearTimeout(intentTimer);intentButton=btn;
+      intentTimer=setTimeout(()=>{if(intentButton===btn&&btn.isConnected)warmDocumentIntent(btn);},130);
     });
-
-    tbody.addEventListener('touchstart', (event) => {
-      const btn = event.target.closest('.view-doc-btn');
-      if (btn?.dataset?.docId) prefetchDocumentFile_(btn.dataset.docId);
-    }, { passive: true });
+    tbody.addEventListener('pointerout',event=>{
+      const btn=event.target.closest('.view-doc-btn,.action-doc-btn');
+      if(btn&&!btn.contains(event.relatedTarget)){clearTimeout(intentTimer);if(intentButton===btn)intentButton=null;}
+    });
+    tbody.addEventListener('pointerdown',event=>{
+      const btn=event.target.closest('.view-doc-btn,.action-doc-btn');if(btn)warmDocumentIntent(btn);
+    },{passive:true});
+    tbody.addEventListener('focusin',event=>{const btn=event.target.closest('.view-doc-btn,.action-doc-btn');if(btn)warmDocumentIntent(btn);});
+    tbody.addEventListener('touchstart',event=>{const btn=event.target.closest('.view-doc-btn,.action-doc-btn');if(btn)warmDocumentIntent(btn);},{passive:true});
   }
 
 

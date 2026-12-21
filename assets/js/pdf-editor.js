@@ -160,9 +160,10 @@
     loading('กำลังโหลด PDF...');
     try {
       const session = state.token;
-      const [, result] = await Promise.all([window.wmkEnsureLibraries(['pdfjs']), getDocumentFileQuick_(docId)]);
+      const [, result] = await Promise.all([window.wmkEnsureLibraries(['pdfjs']), getDocumentFileQuick_(docId,true)]);
       if (state.token !== session || document.querySelector(".w411")) return;
       if (!result?.file?.base64) throw new Error('ไม่พบข้อมูล PDF');
+      if(state.user){if(result.signatureDataUrl)state.user.signatureDataUrl=result.signatureDataUrl;else if(result.signatureUnavailable)state.user.signatureDataUrl='';}
       state.currentDoc = { ...doc, ...result.document };
       state.currentPermissions = result.permissions || {
         role: normalizedRoleKey(),
@@ -199,6 +200,7 @@
       const usersReady=state.currentPermissions.canDispatch
         ?gasCall('listActiveUsers',session).then(users=>({users}),error=>({error})):null;
       await loadPdf(state.originalPdfBase64);
+      metric410('pdf.workspace.ready',state.pdfStart);
       if(!ws.isConnected)return;
       ws.querySelectorAll('#zoom-in,#zoom-out,#save-stamp,#page410').forEach(b=>b.disabled=false);
 

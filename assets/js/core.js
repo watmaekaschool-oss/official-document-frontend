@@ -80,6 +80,30 @@
   }
 
   let docByIdMap_ = new Map();
+  const documentDetailsCache_ = new Map();
+  const documentDetailsPending_ = new Map();
+  function documentDetailsKey_(doc){return String(doc?.docId||'')+'|'+pdfRevision_(doc);}
+  function applyCachedDocumentDetails_(doc){
+    const value=documentDetailsCache_.get(documentDetailsKey_(doc));
+    if(value){doc.recipients=value.recipients||[];doc.attachments=value.attachments||[];}
+  }
+  function clearDocumentDetailsCache_(){documentDetailsCache_.clear();documentDetailsPending_.clear();}
+  async function ensureDocumentDetails_(docId){
+    const doc=docByIdMap_.get(String(docId));if(!doc)throw new Error('ไม่พบเอกสาร');
+    const token=state.token,key=documentDetailsKey_(doc),cached=documentDetailsCache_.get(key);
+    if(cached){doc.recipients=cached.recipients||[];doc.attachments=cached.attachments||[];return cached;}
+    if(documentDetailsPending_.has(key))return documentDetailsPending_.get(key);
+    const promise=gasCall('getDocumentDetailsFast',token,docId,true,true).then(value=>{
+      if(token!==state.token||documentDetailsKey_(doc)!==key||String(docId)+'|'+String(value?.revision||'')!==key)throw new Error('ข้อมูลเอกสารเปลี่ยนแปลง กรุณาเปิดใหม่');
+      const result={recipients:Array.isArray(value?.recipients)?value.recipients:[],attachments:Array.isArray(value?.attachments)?value.attachments:[]};
+      documentDetailsCache_.set(key,result);doc.recipients=result.recipients;doc.attachments=result.attachments;
+      while(documentDetailsCache_.size>24)documentDetailsCache_.delete(documentDetailsCache_.keys().next().value);
+      return result;
+    }).finally(()=>{if(documentDetailsPending_.get(key)===promise)documentDetailsPending_.delete(key);});
+    documentDetailsPending_.set(key,promise);return promise;
+  }
+  window.ensureDocumentDetails_ = ensureDocumentDetails_;
+  window.clearDocumentDetailsCache_ = clearDocumentDetailsCache_;
   function indexDocuments_(lists) {
     const nextMap = new Map();
     lists.forEach((list) => {
@@ -94,6 +118,7 @@
         if (doc._ts == null) {
           doc._ts = new Date(doc.updatedAt || doc.createdAt || 0).getTime() || 0;
         }
+        applyCachedDocumentDetails_(doc);
         if (doc.docId && !nextMap.has(doc.docId)) nextMap.set(doc.docId, doc);
       });
     });
@@ -101,7 +126,7 @@
   }
 
   const SCHOOL_LOGO_URL = 'https://i.postimg.cc/k4TFzHPQ/Screenshot-2026-06-16-150410.png';
-  const FRONTEND_BUILD_VERSION = 'v4.1.0';
+  const FRONTEND_BUILD_VERSION = 'v4.9.1';
 
   // v3.0.1: One fixed, accessible school-wide theme. Old local color choices are deliberately ignored.
   const DEFAULT_DISPLAY_SETTINGS = Object.freeze({
@@ -121,6 +146,7 @@
   function invalidateQuickFiles_() {
     quickPdfCache.clear();
     quickPdfPrefetch.clear();
+    quickSignatureRequests_.clear();
     wmkRecordedPageCounts_.clear();
   }
 
@@ -128,51 +154,58 @@
     return JSON.stringify([doc?.currentFileId, doc?.updatedAt, doc?.acknowledgementVersion]);
   }
 
-  function quickFileRequest_(docId) {
-    const token = state.token;
-    const revision = pdfRevision_(findDoc(docId));
-    const cached = quickPdfCache.get(docId);
-    if (cached?.token === token && cached.revision === revision) {
-      quickPdfCache.delete(docId);quickPdfCache.set(docId,cached);return Promise.resolve(cached.result);
+  const quickSignatureRequests_=new Map();
+  function ensurePdfSignature491_(docId,result,token,revision){
+    if(result?.signatureDataUrl||!state.user?.signatureConfigured)return Promise.resolve(result);
+    const key=String(docId)+'|'+revision+'|'+token;
+    if(quickSignatureRequests_.has(key))return quickSignatureRequests_.get(key).then(()=>result);
+    const promise=gasCall('getMySignaturePreview',token).then(value=>{
+      if(token!==state.token||revision!==pdfRevision_(findDoc(docId)))throw new Error('เอกสารเปลี่ยนแปลง กรุณาเปิดใหม่');
+      result.signatureDataUrl=value?.dataUrl||'';return result;
+    }).catch(error=>{result.signatureUnavailable=true;console.warn('WMK signature preview unavailable',error?.message||error);return result;})
+      .finally(()=>quickSignatureRequests_.delete(key));
+    quickSignatureRequests_.set(key,promise);return promise;
+  }
+
+  function quickFileRequest_(docId,includeSignature=false) {
+    const token=state.token,revision=pdfRevision_(findDoc(docId)),startedAt=performance.now();
+    const cached=quickPdfCache.get(docId);
+    if(cached?.token===token&&cached.revision===revision){
+      quickPdfCache.delete(docId);quickPdfCache.set(docId,cached);
+      return includeSignature&&!cached.result.signatureDataUrl?ensurePdfSignature491_(docId,cached.result,token,revision):Promise.resolve(cached.result);
     }
     quickPdfCache.delete(docId);
-    const pending = quickPdfPrefetch.get(docId);
-    if (pending?.token === token && pending.revision === revision) return pending.promise;
-    const job = { token, revision };
-    quickPdfPrefetch.set(docId, job);
-    job.promise = gasCall('getDocumentFileFast', token, docId).then(result => {
-      if (token !== state.token || quickPdfPrefetch.get(docId) !== job ||
-          revision !== pdfRevision_(findDoc(docId))) {
-        throw new Error('เอกสารเปลี่ยนแปลงแล้ว กรุณาเปิดใหม่');
-      }
-      if (!result?.file?.base64) throw new Error('ไม่พบข้อมูล PDF');
-      if (result.document && pdfRevision_(result.document) !== revision) throw Error('เอกสารเปลี่ยนแปลง กรุณารีเฟรช');
-      if (result.document && result.file.base64.length<16000000) {
-        quickPdfCache.set(docId, { token, revision, result });
-        while (quickPdfCache.size > QUICK_PDF_CACHE_LIMIT || Array.from(quickPdfCache.values()).reduce((sum,item)=>sum+item.result.file.base64.length,0)>20000000) {
-          quickPdfCache.delete(quickPdfCache.keys().next().value);
-        }
+    const pending=quickPdfPrefetch.get(docId);
+    if(pending?.token===token&&pending.revision===revision){
+      return pending.promise.then(result=>includeSignature&&!result.signatureDataUrl?ensurePdfSignature491_(docId,result,token,revision):result);
+    }
+    const job={token,revision,includeSignature};quickPdfPrefetch.set(docId,job);
+    job.promise=gasCall('getDocumentFileFast',token,docId,includeSignature).then(result=>{
+      if(token!==state.token||quickPdfPrefetch.get(docId)!==job||revision!==pdfRevision_(findDoc(docId)))throw new Error('เอกสารเปลี่ยนแปลงแล้ว กรุณาเปิดใหม่');
+      if(!result?.file?.base64)throw new Error('ไม่พบข้อมูล PDF');
+      if(result.document&&pdfRevision_(result.document)!==revision)throw Error('เอกสารเปลี่ยนแปลง กรุณารีเฟรช');
+      const metrics=window.WMK_TIMINGS||(window.WMK_TIMINGS=[]);metrics.push({name:'pdf.fetch',ms:Math.round(performance.now()-startedAt),bytes:result.file.base64.length});if(metrics.length>150)metrics.shift();
+      if(result.document&&result.file.base64.length<16000000){
+        quickPdfCache.set(docId,{token,revision,result});
+        while(quickPdfCache.size>QUICK_PDF_CACHE_LIMIT||Array.from(quickPdfCache.values()).reduce((sum,item)=>sum+item.result.file.base64.length,0)>20000000)quickPdfCache.delete(quickPdfCache.keys().next().value);
       }
       return result;
-    }).finally(() => {
-      if (quickPdfPrefetch.get(docId) === job) quickPdfPrefetch.delete(docId);
-    });
+    }).finally(()=>{if(quickPdfPrefetch.get(docId)===job)quickPdfPrefetch.delete(docId);});
     return job.promise;
   }
 
-  function prefetchDocumentFile_(docId) {
-    if (docId && !navigator.connection?.saveData && navigator.onLine!==false && quickPdfPrefetch.size<2) return quickFileRequest_(docId).catch(() => null);
+  function prefetchDocumentFile_(docId,includeSignature=false) {
+    if(docId&&!navigator.connection?.saveData&&navigator.onLine!==false&&quickPdfPrefetch.size<2){
+      window.wmkEnsureLibraries?.(['pdfjs']).catch(()=>{});
+      return quickFileRequest_(docId,includeSignature).catch(()=>null);
+    }
   }
 
-  async function getDocumentFileQuick_(docId) {
-    const token = state.token;
-    const hit=quickPdfCache.has(docId);
-    const result = await quickFileRequest_(docId);
-    if (token !== state.token) throw new Error('เซสชันเปลี่ยนแล้ว');
-    if(hit){
-      const ack=await gasCall('markDocumentOpenedFast',token,docId,result.document.currentFileId);
-      if(!ack?.success||token!==state.token||pdfRevision_(result.document)!==pdfRevision_(findDoc(docId)))throw Error('เอกสารเปลี่ยนแล้ว กรุณารีเฟรช');
-    }else gasCall('markDocumentOpenedFast', token, docId,result.document?.currentFileId).catch(() => {});
+  async function getDocumentFileQuick_(docId,includeSignature=false) {
+    const token=state.token,result=await quickFileRequest_(docId,includeSignature);
+    if(token!==state.token)throw new Error('เซสชันเปลี่ยนแล้ว');
+    if(pdfRevision_(result.document)!==pdfRevision_(findDoc(docId)))throw new Error('เอกสารเปลี่ยนแล้ว กรุณารีเฟรช');
+    gasCall('markDocumentOpenedFast',token,docId,result.document?.currentFileId).catch(()=>{});
     return result;
   }
 
@@ -221,6 +254,7 @@
     handwritingHasInk: false,
     allUsers: [],
     appSettings: null,
+    appSettingsPromise: null,
     adminUsers: [],
     displaySettings: null,
     pendingDocId: window.APP_BOOTSTRAP?.doc || new URLSearchParams(window.location.search).get('doc') || '',

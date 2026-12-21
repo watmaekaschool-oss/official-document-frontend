@@ -183,10 +183,10 @@
         const id=ids[i],doc=eligible.find(d=>String(d.docId)===id);
         $('tgmanual-status').textContent=`กำลังส่ง ${i+1}/${ids.length} ฉบับ...`;
         try{
-          const pdf=await getPdf(id);
+          const [pdf,detail]=await Promise.all([getPdf(id),ensureDocumentDetails_(id)]);
           const pages=parsePages(pageChoice.get(id)||'1',pdf.numPages);
           const images=await drawPages(id,pages,null);
-          const recipients=Array.isArray(doc.recipients)?doc.recipients:[];
+          const recipients=Array.isArray(detail.recipients)?detail.recipients:[];
           const names=recipients.map(r=>r.name||r.fullName||r.username||'').filter(Boolean);
           const message=`📢 แจ้งหนังสือราชการ\nเลขรับ: ${doc.recvNo||doc.receiveNo||'-'}\nเรื่อง: ${doc.subject||'-'}\nผู้ดำเนินงาน: ${doc.dispatchType === 'ประชาสัมพันธ์ครู' || doc.dispatchMode === 'ประชาสัมพันธ์ครู' ? 'ประชาสัมพันธ์ครู' : (names.join(', ')||'-')}\nกรุณาตรวจสอบเอกสารด้วยครับ 🙏`;
           const result=await gasCall('sendTelegramManualDocument',state.token,{docId:id,message,images,attachPdf:true});
@@ -210,11 +210,13 @@
     refresh();
   }
 
-  function showAckStatus(docId) {
-    const doc = findDoc(docId);
-    if(!doc)return;
-    const rows=doc.recipients||[], signed=rows.filter(r=>r.acknowledgedAt).length;
-    const el=office410('สถานะการรับทราบ','ackDetail410');
+  async function showAckStatus(docId) {
+    const doc=findDoc(docId);if(!doc)return;
+    const token=state.token,el=office410('สถานะการรับทราบ','ackDetail410');
+    el.innerHTML=`<h3>${escapeHtml(doc.subject)}</h3><p role="status">กำลังโหลดรายชื่อผู้รับ…</p>`;
+    try{await ensureDocumentDetails_(docId);}catch(error){if(el.isConnected)el.querySelector('[role=status]').textContent=error.message||'โหลดรายชื่อไม่สำเร็จ';return;}
+    if(token!==state.token||!el.isConnected)return;
+    const rows=doc.recipients||[],signed=rows.filter(r=>r.acknowledgedAt).length;
     el.innerHTML=`<h3>${escapeHtml(doc.subject)}</h3>
       <div class="summary410"><b>รับทราบแล้ว ${signed} จาก ${rows.length} คน</b>
       <progress value="${signed}" max="${rows.length||1}"></progress><b>${rows.length?(100*signed/rows.length).toFixed(2):0}%</b>
@@ -231,9 +233,11 @@
     input.oninput=debounce_(paint,100);select.onchange=paint;paint();
   }
 
-  function openAttachments(docId) {
-    const doc = findDoc(docId);
-    if (!doc) return;
+  async function openAttachments(docId) {
+    const doc=findDoc(docId);if(!doc)return;
+    const token=state.token;loading('กำลังอ่านไฟล์แนบ…');
+    try{await ensureDocumentDetails_(docId);}catch(error){Swal.close();showError(error);return;}
+    Swal.close();if(token!==state.token)return;
     const overlay = document.createElement('div');
     overlay.className = 'modal-backdrop';
     const attachmentList = (doc.attachments || []).map((item) => `<button class="download-attachment attachment-file-row" data-id="${escapeHtml(item.attachmentId)}"><span class="attachment-file-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 12.5 7.1-7.1a3 3 0 0 1 4.2 4.2l-9.2 9.2a5 5 0 0 1-7.1-7.1l9.2-9.2"/></svg></span><span><b>${escapeHtml(item.filename)}</b><small>โดย ${escapeHtml(item.uploadedBy)} • ${escapeHtml(item.mimeType || 'ไฟล์แนบ')}</small></span><span class="attachment-download-label">เปิด / ดาวน์โหลด</span></button>`).join('') || '<p class="text-slate-500 text-center py-5">ยังไม่มีไฟล์แนบแยก</p>';
@@ -443,7 +447,7 @@
     if (editStampBtn) {
       editStampBtn.onclick = () => {
         overlay.remove();
-        openWorkspace(docId, true);
+        window.wmkRunModule410('pdf-editor',()=>openWorkspace(docId,true)).catch(()=>{});
       };
     }
 

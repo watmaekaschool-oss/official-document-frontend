@@ -27,7 +27,7 @@
     const defaults = state.appSettings?.defaults || { fromSender: 'สพป.ชม.2', operationMode: 'normal' };
     const signatureHtml = user.signatureDataUrl
       ? `<img class="settings-signature-preview" src="${user.signatureDataUrl}" alt="ตัวอย่างลายเซ็น">`
-      : '<div class="settings-empty-signature">ยังไม่ได้ตั้งค่าลายเซ็น</div>';
+      : (user.signatureConfigured?'<div class="settings-empty-signature" data-signature-loading>กำลังโหลดตัวอย่างลายเซ็น…</div>':'<div class="settings-empty-signature">ยังไม่ได้ตั้งค่าลายเซ็น</div>');
 
     const sections = {
       account: `<section class="settings-content-section">
@@ -44,7 +44,7 @@
       users: `<section class="settings-content-section"><h2>จัดการผู้ใช้งาน</h2><p class="settings-lead">จัดการรายชื่อผู้ใช้ บทบาท สถานะบัญชี และข้อมูลที่เกี่ยวข้องกับการใช้งาน</p><div class="settings-summary-card"><div class="user-admin-toolbar"><div><b>ผู้ใช้งานทั้งหมด ${Number(admin.counts?.users || 0)} คน</b><p>ผู้ดูแลเปลี่ยนสิทธิ์ได้จากรายชื่อด้านล่าง</p></div><button id="open-users-sheet" class="btn btn-muted" type="button">เปิดชีต Users</button></div><input id="admin-user-search" class="input mt-4" placeholder="ค้นหาชื่อ ชื่อผู้ใช้ บทบาท หรือฝ่าย"><select id="userFilter410" aria-label="กรองสถานะบัญชี" class="input mt-2"><option value="">ทุกสถานะ</option><option value="on">เปิดใช้งาน</option><option value="off">ปิดใช้งาน</option></select><p id="userCount410" aria-live="polite"></p><div id="admin-user-list" class="admin-user-list"><div class="settings-loading-row">กำลังอ่านรายชื่อผู้ใช้...</div></div></div></section>`,
       import: `<section class="settings-content-section"><h2>ค่าเริ่มต้นการนำเข้า</h2><p class="settings-lead">ค่าที่กำหนดจะถูกใส่ให้อัตโนมัติเมื่อเปิดหน้าต่างนำเข้าหนังสือใหม่</p><form id="import-defaults-form" class="settings-form"><label>หน่วยงานผู้ส่งเริ่มต้น<input class="input" name="fromSender" value="${escapeHtml(defaults.fromSender || 'สพป.ชม.2')}" required></label><label>รูปแบบการดำเนินงานเริ่มต้น<select class="input" name="operationMode"><option value="normal" ${defaults.operationMode === 'normal' ? 'selected' : ''}>ปกติ</option><option value="acting" ${defaults.operationMode === 'acting' ? 'selected' : ''}>รองรักษาการ</option><option value="director" ${defaults.operationMode === 'director' ? 'selected' : ''}>รองผู้อำนวยการไม่อยู่</option></select></label><button class="btn btn-primary" type="submit">บันทึกค่าเริ่มต้น</button></form></section>`,
       receive: `<section class="settings-content-section"><h2>เลขรับและปีทะเบียน</h2><p class="settings-lead">ระบบจะนำเลขรับล่าสุดมาบวก 1 สำหรับเอกสารฉบับถัดไป</p><form id="receive-settings-form" class="settings-form"><label>เลขรับล่าสุด<input class="input" type="number" min="0" step="1" name="lastNumber" value="${Number(admin.receive?.lastNumber || 0)}" required></label><label>ปีทะเบียน พ.ศ.<input class="input" type="number" min="2500" max="3000" step="1" name="year" value="${Number(admin.receive?.year || new Date().getFullYear() + 543)}" required></label><div class="settings-next-number">เลขถัดไป: <b id="next-receive-number">${escapeHtml(admin.receive?.nextNumber || '-')}</b></div><button class="btn btn-primary" type="submit">บันทึกเลขรับ</button></form></section>`,
-      system: `<section class="settings-content-section"><h2>ตรวจสอบระบบ</h2><p class="settings-lead">ตรวจสอบการเชื่อมต่อ Google Sheet, Drive และหน้าเว็บ</p><div id="system-status-grid" class="system-status-grid">${statusPill(true, 'Google Sheet พร้อม')}${statusPill(admin.system?.rootFolderReady, 'โฟลเดอร์หลัก')}${statusPill(admin.system?.originalFolderReady, 'เอกสารต้นฉบับ')}${statusPill(admin.system?.stampedFolderReady, 'เอกสารประทับตรา')}${statusPill(admin.system?.signatureFolderReady, 'โฟลเดอร์ลายเซ็น')}${statusPill(Number(admin.system?.designedConcurrentUsers || 0) >= 15, 'รองรับพร้อมกัน 15 คน')}<div class="settings-version-row"><span>Frontend</span><b>${escapeHtml(admin.system?.frontendVersion || '-')}</b></div><div class="settings-version-row"><span>เอกสารในทะเบียน</span><b>${Number(admin.counts?.documents || 0)}</b></div></div><div class="webapp-link-card"><div><b>ลิงก์สำหรับเปิดระบบและส่งให้ผู้ใช้งาน</b><p>ใช้ลิงก์ Google Apps Script Web App ที่ลงท้ายด้วย <code>/exec</code> เท่านั้น</p><div class="mobile-url-box">${escapeHtml(admin.system?.webAppUrl || 'ยังอ่านลิงก์ Web App ไม่ได้')}</div></div><button id="copy-webapp-url" class="btn btn-primary" type="button" ${admin.system?.webAppUrl ? '' : 'disabled'}>คัดลอกลิงก์</button></div><div class="settings-warning-box">หากเปิดในเบราว์เซอร์หนึ่งได้ แต่อีกเบราว์เซอร์เปิดไม่ได้ ให้ตรวจ Deployment ว่าอนุญาต “ทุกคน” หรือให้ผู้ใช้ลงชื่อเข้า Google ด้วยบัญชีที่ได้รับอนุญาต และตรวจการอนุญาตคุกกี้ของเว็บไซต์ Google</div><div class="settings-actions"><button id="refresh-system-status" class="btn btn-primary" type="button">ตรวจสอบอีกครั้ง</button></div></section>`,
+      system: `<section class="settings-content-section"><h2>ตรวจสอบระบบ</h2><p class="settings-lead">ตรวจสอบการเชื่อมต่อ Google Sheet, Drive และหน้าเว็บ</p><div id="system-status-grid" class="system-status-grid">${statusPill(true, 'Google Sheet พร้อม')}${statusPill(admin.system?.rootFolderReady, 'ตั้งค่าโฟลเดอร์หลัก')}${statusPill(admin.system?.originalFolderReady, 'ตั้งค่าเอกสารต้นฉบับ')}${statusPill(admin.system?.stampedFolderReady, 'ตั้งค่าเอกสารประทับตรา')}${statusPill(admin.system?.signatureFolderReady, 'ตั้งค่าโฟลเดอร์ลายเซ็น')}${statusPill(Number(admin.system?.designedConcurrentUsers || 0) >= 15, 'รองรับพร้อมกัน 15 คน')}<div class="settings-version-row"><span>Frontend</span><b>${escapeHtml(admin.system?.frontendVersion || '-')}</b></div><div class="settings-version-row"><span>เอกสารในทะเบียน</span><b>${Number(admin.counts?.documents || 0)}</b></div></div>${admin.system?.healthChecks?.length?`<div class="system-health-list">${admin.system.healthChecks.map(row=>`<div class="settings-version-row"><span>${escapeHtml(row[0])}</span><b>${row[1]?'ผ่าน':'ตรวจไม่ผ่าน'} · ${escapeHtml(row[2]||'')}</b></div>`).join('')}</div>`:'<p class="settings-lead">สถานะเริ่มต้นแสดงการตั้งค่าที่บันทึกไว้ กด “ตรวจสอบอีกครั้ง” เพื่อทดสอบการเชื่อมต่อจริง</p>'}<div class="webapp-link-card"><div><b>ลิงก์สำหรับเปิดระบบและส่งให้ผู้ใช้งาน</b><p>ใช้ลิงก์ Google Apps Script Web App ที่ลงท้ายด้วย <code>/exec</code> เท่านั้น</p><div class="mobile-url-box">${escapeHtml(admin.system?.webAppUrl || 'ยังอ่านลิงก์ Web App ไม่ได้')}</div></div><button id="copy-webapp-url" class="btn btn-primary" type="button" ${admin.system?.webAppUrl ? '' : 'disabled'}>คัดลอกลิงก์</button></div><div class="settings-warning-box">หากเปิดในเบราว์เซอร์หนึ่งได้ แต่อีกเบราว์เซอร์เปิดไม่ได้ ให้ตรวจ Deployment ว่าอนุญาต “ทุกคน” หรือให้ผู้ใช้ลงชื่อเข้า Google ด้วยบัญชีที่ได้รับอนุญาต และตรวจการอนุญาตคุกกี้ของเว็บไซต์ Google</div><div class="settings-actions"><button id="refresh-system-status" class="btn btn-primary" type="button">ตรวจสอบอีกครั้ง</button></div></section>`,
 
       telegram: `<section class="settings-content-section wmk-tg-simple"><h2>ตั้งค่าการแจ้งเตือน Telegram</h2><p class="settings-lead">ตั้งค่าการแจ้งเตือนอัตโนมัติของระบบสารบรรณ</p><div id="telegram-settings-status" class="settings-warning-box">กำลังตรวจสอบสถานะ...</div><form id="telegram-settings-form" class="settings-form"><label class="switch-row"><span><b>เปิดใช้งาน Telegram</b><small>Auto</small></span><input type="checkbox" id="tg-enabled"></label><label class="switch-row"><span><b>แจ้งเตือนเอกสาร</b><small>Auto · เมื่อธุรการจ่ายเรื่องสำเร็จ</small></span><input type="checkbox" id="tg-doc-enabled"></label><div class="settings-warning-box">การส่งอัตโนมัติและส่งด้วยตนเองใช้ข้อความเดียวกัน: 📢 แจ้งหนังสือราชการ · เลขรับ · เรื่อง · ผู้ดำเนินงาน (รายชื่อผู้รับ หรือประชาสัมพันธ์ครู) · กรุณาตรวจสอบเอกสารด้วยครับ 🙏</div><div class="settings-actions"><button id="tg-save" class="btn btn-primary" type="submit">บันทึกการตั้งค่า</button><button id="tg-test" class="btn btn-muted" type="button">ทดสอบ Telegram</button></div></form></section>`,
       worklinks: `<section class="settings-content-section"><h2>จัดการลิงค์งาน</h2><p class="settings-lead">เพิ่ม แก้ไข ลบ และกำหนดรูปภาพของลิงก์ได้เฉพาะธุรการ</p><button class="btn btn-primary" type="button" id="settings-worklinks-open">เปิดหน้าจัดการลิงค์งาน</button></section>`,
@@ -107,11 +107,17 @@
     load();
   }
   async function openSettingsPanel() {
-    if(!state.appSettings||((isClericalUser()||isSystemDocumentAdmin())&&!state.appSettings.admin)){
-      const token=state.token;
-      loading('กำลังเปิดการตั้งค่า');
-      try{const value=await gasCall('getApplicationSettings',token);if(token!==state.token)return;state.appSettings=value;Swal.close();}
-      catch(e){showError(e);return;}
+    const settingsStarted=performance.now(),token=state.token;
+    if(!state.appSettings){
+      try{
+        if(state.appSettingsPromise)await state.appSettingsPromise;
+        if(token!==state.token)return;
+        if(!state.appSettings){
+          loading('กำลังเปิดการตั้งค่า');
+          const value=await gasCall('getApplicationSettings',token,true,'wmk491');
+          if(token!==state.token)return;state.appSettings=value;Swal.close();
+        }
+      }catch(e){Swal.close();showError(e);return;}
     }
     const isAdmin = isClericalUser() || isDocumentMaintenanceAdmin();
     let activeSection = 'account';
@@ -156,12 +162,29 @@
       finder.nextElementSibling.textContent=q?(hits?'พบ '+hits+' หมวด':'ไม่พบหมวดที่ค้นหา'):'';
     };
     const content = overlay.querySelector('#settings-content');
+    let adminSnapshotPromise=null;
+    const ensureAdminSnapshot_=()=>{
+      if(state.appSettings?.admin)return Promise.resolve(state.appSettings);
+      if(adminSnapshotPromise)return adminSnapshotPromise;
+      const currentToken=state.token;
+      adminSnapshotPromise=gasCall('getApplicationSettings',currentToken,false).then(value=>{
+        if(currentToken!==state.token)throw Error('เซสชันเปลี่ยนแล้ว');
+        state.appSettings=value;return value;
+      }).finally(()=>{adminSnapshotPromise=null;});
+      return adminSnapshotPromise;
+    };
     content.addEventListener('submit',e=>{
       if(!['telegram-settings-form','receive-settings-form','import-defaults-form'].includes(e.target.id))return;
       if(!confirm('ยืนยันการบันทึกการตั้งค่าของโรงเรียน')){e.preventDefault();e.stopImmediatePropagation();}
     },true);
     const renderSection = (sectionId) => {
-      activeSection = sectionId;
+      activeSection=sectionId;
+      if(isAdmin&&['users','import','receive','system','data'].includes(sectionId)&&!state.appSettings?.admin){
+        overlay.querySelectorAll('[data-settings-section]').forEach(b=>{const on=b.dataset.settingsSection===sectionId;b.classList.toggle('active',on);b.setAttribute('aria-current',on?'page':'false');});
+        content.scrollTop=0;content.innerHTML='<div class="settings-loading-row" role="status">กำลังโหลดข้อมูลผู้ดูแลระบบ…</div>';
+        ensureAdminSnapshot_().then(()=>{if(token===state.token&&activeSection===sectionId&&overlay.isConnected)renderSection(sectionId);}).catch(error=>{if(overlay.isConnected)content.innerHTML=`<div class="settings-warning-box">โหลดข้อมูลผู้ดูแลไม่สำเร็จ: ${escapeHtml(error.message||error)}</div>`;});
+        return;
+      }
       if(sectionId==='ops49'&&isAdmin){
         overlay.querySelectorAll('[data-settings-section]').forEach(b=>{
           const on=b.dataset.settingsSection===sectionId;b.classList.toggle('active',on);b.setAttribute('aria-current',on?'page':'false');
@@ -174,6 +197,15 @@
       overlay.querySelectorAll('[data-settings-section]').forEach((button) => button.classList.toggle('active', button.dataset.settingsSection === sectionId));
       if(sectionId==='login'&&isSystemDocumentAdmin())return loginSettings410(content);
       bindSettingsSection(sectionId);
+      if(sectionId==='signature'&&state.user.signatureConfigured&&!state.user.signatureDataUrl){
+        const token=state.token,card=content.querySelector('.settings-signature-card');
+        gasCall('getMySignaturePreview',token).then(result=>{
+          if(token!==state.token||activeSection!=='signature'||!card?.isConnected)return;
+          state.user.signatureDataUrl=result?.dataUrl||'';
+          const placeholder=card.querySelector('[data-signature-loading]');
+          if(placeholder)placeholder.outerHTML=state.user.signatureDataUrl?`<img class="settings-signature-preview" src="${state.user.signatureDataUrl}" alt="ตัวอย่างลายเซ็น">`:'<div class="settings-empty-signature">ยังไม่ได้ตั้งค่าลายเซ็น</div>';
+        }).catch(()=>{const placeholder=card?.querySelector('[data-signature-loading]');if(placeholder)placeholder.textContent='โหลดตัวอย่างลายเซ็นไม่สำเร็จ';});
+      }
       if(sectionId === "worklinks") overlay.querySelector("#settings-worklinks-open")?.addEventListener("click",()=>{overlay.remove();openWorkLinksModal(true);});
     };
 
@@ -328,6 +360,7 @@
     overlay.querySelectorAll('.settings-close, .settings-close-bottom').forEach((button) => button.onclick = close);
     overlay.onclick = (event) => { if (event.target === overlay) close(); };
     renderSection(activeSection);
+    metric410('settings.open',settingsStarted);
   }
 
   function openDocumentManagementMenu() {
@@ -488,38 +521,42 @@
       });
     };
 
-    const selectDocument = (docId) => {
-      selectedDocument = documents.find((doc) => doc.docId === docId) || null;
-      const recipients = selectedDocument?.recipients || [];
-      recipientByUserId = new Map(recipients.map((recipient) => [recipient.userId, recipient]));
-      const activeIds = new Set(users.map((user) => user.userId));
-      const inactiveRecipientUsers = recipients
-        .filter((recipient) => !activeIds.has(recipient.userId))
-        .map((recipient) => ({
-          userId: recipient.userId,
-          username: '',
-          name: recipient.name || recipient.email || recipient.userId,
-          role: 'บัญชีเดิม/ปิดใช้งาน',
-          email: recipient.email || '',
-          department: '',
-        }));
-      userPool = [...users, ...inactiveRecipientUsers];
-      initialRecipientIds = new Set(recipients.map((recipient) => recipient.userId));
-      selectedUserIds = new Set(initialRecipientIds);
-      const enabled = !!selectedDocument;
-      userSearch.disabled = !enabled;
-      selectAllButton.disabled = !enabled;
-      clearAllButton.disabled = !enabled;
-      saveButton.disabled = !enabled;
-      if (!selectedDocument) {
-        documentSummary.innerHTML = '<p>เลือกเอกสารเพื่อแก้ไขรายชื่อผู้รับ</p>';
-        userSearch.value = '';
-      } else {
-        documentSummary.innerHTML = `<div class="recipient-summary-number">เลขรับ ${escapeHtml(selectedDocument.recvNo || '-')}</div><h3>${escapeHtml(selectedDocument.subject || '-')}</h3><p><b>จาก:</b> ${escapeHtml(selectedDocument.fromSender || '-')}</p><div class="recipient-summary-count">ผู้รับเดิม ${recipients.length} คน • รับทราบแล้ว ${recipients.filter((item) => item.acknowledgedAt).length} คน</div>`;
+    let selectionRequest=0;
+    const selectDocument=async(docId)=>{
+      const ticket=++selectionRequest,token=state.token;
+      selectedDocument=documents.find(doc=>doc.docId===docId)||null;
+      recipientByUserId=new Map();initialRecipientIds=new Set();selectedUserIds=new Set();
+      userPool=users.slice();
+      const enabled=!!selectedDocument;
+      userSearch.disabled=!enabled;selectAllButton.disabled=true;clearAllButton.disabled=true;saveButton.disabled=true;
+      if(!selectedDocument){
+        documentSummary.innerHTML='<p>เลือกเอกสารเพื่อแก้ไขรายชื่อผู้รับ</p>';userSearch.value='';renderUsers();updateSelectionSummary();return;
       }
-      updateSelectionSummary();
-      renderUsers();
+      documentSummary.innerHTML='<p>กำลังโหลดรายชื่อผู้รับของเอกสาร…</p>';
+      userList.innerHTML='<div class="recipient-empty-state">กำลังโหลดรายชื่อผู้รับ…</div>';
+      try{
+        const detail=await ensureDocumentDetails_(docId);
+        if(ticket!==selectionRequest||token!==state.token||!overlay.isConnected)return;
+        const recipients=detail.recipients||[];
+        recipientByUserId=new Map(recipients.map(recipient=>[recipient.userId,recipient]));
+        const activeIds=new Set(users.map(user=>user.userId));
+        const inactiveRecipientUsers=recipients.filter(recipient=>!activeIds.has(recipient.userId)).map(recipient=>({
+          userId:recipient.userId,username:'',name:recipient.name||recipient.email||recipient.userId,
+          role:'บัญชีเดิม/ปิดใช้งาน',email:recipient.email||'',department:''
+        }));
+        userPool=[...users,...inactiveRecipientUsers];
+        initialRecipientIds=new Set(recipients.map(recipient=>recipient.userId));
+        selectedUserIds=new Set(initialRecipientIds);
+        selectAllButton.disabled=false;clearAllButton.disabled=false;saveButton.disabled=false;
+        documentSummary.innerHTML=`<div class="recipient-summary-number">เลขรับ ${escapeHtml(selectedDocument.recvNo||'-')}</div><h3>${escapeHtml(selectedDocument.subject||'-')}</h3><p><b>จาก:</b> ${escapeHtml(selectedDocument.fromSender||'-')}</p><div class="recipient-summary-count">ผู้รับเดิม ${recipients.length} คน • รับทราบแล้ว ${recipients.filter(item=>item.acknowledgedAt).length} คน</div>`;
+        updateSelectionSummary();renderUsers();
+      }catch(error){
+        if(ticket!==selectionRequest||!overlay.isConnected)return;
+        documentSummary.innerHTML=`<p class="text-red-600">โหลดรายชื่อผู้รับไม่สำเร็จ: ${escapeHtml(error.message||error)}</p>`;
+        userList.innerHTML='<div class="recipient-empty-state">ลองเลือกเอกสารอีกครั้ง</div>';
+      }
     };
+
 
     documentSearch.oninput = renderDocumentOptions;
     documentSelect.onchange = () => selectDocument(documentSelect.value);

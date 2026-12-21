@@ -34,7 +34,7 @@ function mountRail410(){
     const status=e.target.closest('[data-stage451]');
     if(status){show(false);filterRegister451(stages410[Number(status.dataset.stage451)]);return;}
     const id=e.target.closest('[data-detail]')?.dataset.detail;if(id){show(false);detail410(id);}};
-  $410('profile410').onclick=()=>{show(false);openSettingsPanel();};
+  $410('profile410').onclick=()=>{show(false);window.wmkRunModule410('settings',()=>openSettingsPanel()).catch(()=>{});};
 }
 function office410(title,id){
   const panel=document.createElement('div');
@@ -73,6 +73,18 @@ function office410(title,id){
       ${['ธุรการ','รองผู้อำนวยการ','ผู้อำนวยการ'].includes(normalizedRoleKey())?'<button class="primary410" data-x="due">กำหนดวัน</button>':''}</p>
       <h3>ประวัติการดำเนินงาน</h3><div role="status">กำลังอ่านประวัติ…</div></div>`;
     const close=()=>node.closest('.office410')?.remove();
+    let warmTimer=null;
+    const warmPdfIntent=e=>{
+      const key=e.target.closest('[data-x]')?.dataset.x;
+      if(!['pdf','work'].includes(key))return;
+      clearTimeout(warmTimer);
+      warmTimer=setTimeout(()=>{
+        window.wmkEnsureModules410?.([key==='work'?'pdf-editor':'notifications']).catch(()=>{});
+        prefetchDocumentFile_(id,key==='work');
+      },100);
+    };
+    node.addEventListener('pointerover',warmPdfIntent);
+    node.addEventListener('pointerdown',e=>{const key=e.target.closest('[data-x]')?.dataset.x;if(['pdf','work'].includes(key)){clearTimeout(warmTimer);window.wmkEnsureModules410?.([key==='work'?'pdf-editor':'notifications']).catch(()=>{});prefetchDocumentFile_(id,key==='work');}},{passive:true});
     node.onclick=async e=>{
       const key=e.target.closest('[data-x]')?.dataset.x;
       if(!key)return;
@@ -89,9 +101,9 @@ function office410(title,id){
       }
       close();
       if(['pdf','work','sign'].includes(key))document.getElementById('tracking49')?.remove();
-      if(key==='pdf')openQuickDocumentViewer(id);
-      if(key==='work')openWorkspace(id,queued);
-      if(key==='people')showAckStatus(id);
+      if(key==='pdf')window.wmkRunModule410('notifications',()=>openQuickDocumentViewer(id)).catch(()=>{});
+      if(key==='work')window.wmkRunModule410('pdf-editor',()=>openWorkspace(id,queued)).catch(()=>{});
+      if(key==='people')window.wmkRunModule410('notifications',()=>showAckStatus(id)).catch(()=>{});
       if(key==='sign')reviewAck450([id],false);
     };
     const log=node.querySelector('[role=status]');
@@ -114,9 +126,12 @@ function office410(title,id){
     }catch(err){log.textContent=err.message}
   }
   async function remind450(d,button){
-    const ids=d.recipients.filter(r=>!r.acknowledgedAt&&r.recipientId).map(r=>r.recipientId);
-    if(!ids.length)return;
     const token=state.token;
+    let details;
+    try{details=await ensureDocumentDetails_(d.docId);}catch(error){showError(error);return;}
+    if(token!==state.token||!button.isConnected)return;
+    const ids=(details.recipients||[]).filter(r=>!r.acknowledgedAt&&r.recipientId).map(r=>r.recipientId);
+    if(!ids.length)return;
     const ok=await Swal.fire({title:'เตือนผ่านกล่องงานในระบบ',text:'เลขรับ '+d.recvNo+' · แจ้งเฉพาะผู้ที่ยังไม่รับทราบในเอกสารนี้ สูงสุด '+ids.length+' คน ไม่ส่งเข้ากลุ่ม Telegram',showCancelButton:true,focusCancel:true,confirmButtonText:'ยืนยันแจ้งเตือน',cancelButtonText:'กลับ'});
     if(!ok.isConfirmed||!button.isConnected||token!==state.token||button.disabled)return;
     button.disabled=true;
@@ -204,7 +219,7 @@ const deskTools49=(()=>{
   function track(mine=false){
     const token=state.token,teacher=normalizedRoleKey()==='ครู',restricted=teacher||mine;
     const node=panel(restricted?'งานของฉันที่ใกล้ครบหรือเกินกำหนด':'ติดตามหนังสือ','tracking49');
-    let team=[];
+    let team=[],pendingByDoc=new Map(),pendingLoaded=false;
     node.innerHTML=`<div class="line49"><input type="search" id="query49" placeholder="ค้นหาเลขรับ เรื่อง ผู้รับ หรือผู้ดำเนินการ" aria-label="ค้นหางานค้าง">
       <select id="group49" aria-label="ขั้นตอน"><option>ทุกขั้นตอน</option></select>
       <select id="level49" aria-label="ระดับการติดตาม">${options(['ทุกระดับ','ใกล้ครบกำหนด','เกินกำหนด',...labels])}</select>
@@ -213,12 +228,13 @@ const deskTools49=(()=>{
     const el=id=>$$(node,id);
     let cap=30,rows=[];
     function prepare(){
+      if(!pendingLoaded){el('trackList49').textContent='กำลังโหลดข้อมูลผู้รับที่ยังไม่รับทราบ…';return;}
       const r=rule(),now=today(),own=new Set([...state.inboxDocs,...state.actionDocs].map(d=>d.docId));
       rows=[];
       for(const d of state.allDocs){
         if(done(d)||restricted&&(!own.has(d.docId)||!deadline(d,now,r)))continue;
         const step=d.recipientCount?'รอรับทราบ':d.currentRole||d.status||'รอตรวจสอบ';
-        const missing=(d.recipients||[]).filter(u=>!u.acknowledgedAt&&(!teacher||u.userId===state.user.userId));
+        const missing=pendingByDoc.get(d.docId)||[];
         const people=missing.length?missing.map(u=>[u.name,key(u.assignedAt)]):[[team.filter(a=>a[0]===step).map(a=>a[1]).join(' / ')||step,key(d.step49)||start(d)]];
         const ages=people.map(a=>a[1]?Math.max(0,diff(now,a[1])):null);
         const age=Math.max(-1,...ages.filter(a=>a!==null));
@@ -248,43 +264,40 @@ const deskTools49=(()=>{
     }
     for(const id of ['query49','group49','level49'])el(id).oninput=()=>{cap=30;render()};
     el('moreTrack49').onclick=()=>{cap+=30;render()};
-    el('again49').onclick=e=>action(e.currentTarget,async()=>{await requestDashboard_(false,true);if(node.isConnected)prepare()});
+    el('again49').onclick=e=>action(e.currentTarget,async()=>{pendingLoaded=false;await requestDashboard_(false,true);if(!node.isConnected)return;const [list]=await Promise.all([gasCall('getPendingRecipientDetails49',token),window.ensureDashboardAuditMeta_?.()]);if(token!==state.token||!node.isConnected)return;pendingByDoc=new Map();(list||[]).forEach(r=>{if(!pendingByDoc.has(r.docId))pendingByDoc.set(r.docId,[]);pendingByDoc.get(r.docId).push(r)});pendingLoaded=true;prepare()});
     el('trackList49').onclick=e=>{
       const a=e.target.closest('button')?.dataset.act,id=e.target.closest('[data-key]')?.dataset.key;
       if(!a||state.token!==token)return;
       const d=findDoc(id);if(!d)return prepare();
       if(a==='due')return due(d,()=>{});
-      if(a==='detail')detail410(id);else showAckStatus(id);
+      if(a==='detail')detail410(id);else window.wmkRunModule410('notifications',()=>showAckStatus(id)).catch(()=>{});
     };
     el('trackList49').addEventListener('refresh49',prepare);
-    prepare();
+    Promise.all([gasCall('getPendingRecipientDetails49',token),window.ensureDashboardAuditMeta_?.()]).then(([list])=>{if(!node.isConnected||token!==state.token)return;pendingByDoc=new Map();(list||[]).forEach(r=>{if(!pendingByDoc.has(r.docId))pendingByDoc.set(r.docId,[]);pendingByDoc.get(r.docId).push(r)});pendingLoaded=true;prepare()}).catch(error=>{if(!node.isConnected)return;pendingLoaded=true;prepare();showError(error)});
     if(!teacher)gasCall('team49',token).then(v=>{if(node.isConnected&&token===state.token){team=v;prepare()}}).catch(()=>{});
   }
-  function report49(docs,pages,r){
+  function report49(docs,pages,r,meta){
     const groups=new Map(),people=new Map(),files=new Set(),times=[],register=[];
     let estimated=0,total=0,unknown=0,completed=0,missing=0;
+    const byDoc=meta||{};
     for(const d of docs){
       const sender=d.fromSender||'ไม่ระบุ';
       const g=groups.get(sender)||[sender,0,0,0];groups.set(sender,g);g[1]++;
-      const complete=done(d),rs=d.recipients||[];
-      let end=d.closed49;
-      if(complete&&rs.length&&rs.every(u=>u.acknowledgedAt))end=rs.map(u=>u.acknowledgedAt).sort().at(-1);
+      const info=byDoc[d.docId]||{recipientCount:d.recipientCount||0,ackCount:d.ackCount||0,latestAckAt:'',people:[],pdfFileIds:[]};
+      const complete=done(d);let end=info.closed49||d.closed49||'';
+      if(complete&&info.recipientCount>0&&info.ackCount>=info.recipientCount)end=info.latestAckAt||end;
       const elapsed=end&&d.createdAt?(Date.parse(end)-Date.parse(d.createdAt))/3600000:NaN;
-      if(complete){g[2]++;completed++;if(Number.isFinite(elapsed)&&elapsed>=0)times.push(elapsed)}
-      else g[3]++;
-      for(const u of rs){
-        const id=u.userId||u.name;
-        const row=people.get(id)||[u.name||'ไม่ระบุ',0,0,0,0];people.set(id,row);row[1]++;
-        if(u.acknowledgedAt)row[2]++;else {row[3]++;missing++}
+      if(complete){g[2]++;completed++;if(Number.isFinite(elapsed)&&elapsed>=0)times.push(elapsed)}else g[3]++;
+      for(const u of info.people||[]){
+        const id=u.userId||u.name,row=people.get(id)||[u.name||'ไม่ระบุ',0,0,0,0];people.set(id,row);row[1]++;
+        if(u.acknowledgedAt)row[2]++;else{row[3]++;missing++;}
         row[4]=Math.round(row[2]*1000/row[1])/10;
       }
-      for(const f of [d.currentFileId,...(d.attachments||[]).filter(a=>/pdf/i.test(a.mimeType)||/\.pdf$/i.test(a.filename)).map(a=>a.fileId)]){
-        if(!f||files.has(f))continue;
-        files.add(f);
-        if(!pages[f]){unknown++;continue}
-        total+=Number(pages[f][0]);if(!pages[f][1])estimated++;
+      for(const f of [d.currentFileId,...(info.pdfFileIds||[])]){
+        if(!f||files.has(f))continue;files.add(f);
+        if(!pages[f]){unknown++;continue;}total+=Number(pages[f][0]);if(!pages[f][1])estimated++;
       }
-      register.push([d.recvNo,date(start(d)),d.referenceNo||'—',d.subject,sender,d.status,d.ackCount+'/'+d.recipientCount,date(d.due49)]);
+      register.push([d.recvNo,date(start(d)),info.referenceNo||d.referenceNo||'—',d.subject,sender,d.status,d.ackCount+'/'+d.recipientCount,date(info.due49||d.due49)]);
     }
     const avg=times.length?Math.round(times.reduce((a,b)=>a+b,0)*100/times.length)/100:'—';
     return [
@@ -294,6 +307,7 @@ const deskTools49=(()=>{
       ['รับทราบรายบุคคล',['ผู้รับ','ได้รับ','รับทราบ','ค้าง','ร้อยละ'],[...people.values()].sort((a,b)=>b[3]-a[3]),[40,15,15,15,15]]
     ];
   }
+
   function reports(){
     const node=panel('รายงานสารบรรณ','report49'),token=state.token;
     const time=bangkokDateParts_(new Date());
@@ -310,13 +324,13 @@ const deskTools49=(()=>{
       <div class="mini49" id="metrics49"></div><div class="tabs49" id="tabs49"></div><h3 id="period49"></h3>
       <div class="grid49" id="grid49"></div><p>คัดตามวันที่รับ ใช้สถานะปัจจุบัน · เวลาเฉลี่ยใช้การรับทราบครบหรือเวลายุติเรื่อง · กระดาษและค่าใช้จ่ายเป็นค่าประมาณจาก PDF ฉบับปัจจุบันและไฟล์แนบที่มีจำนวนหน้า</p>`;
     const el=id=>$$(node,id);
-    let pages={},index=0,sets=[],period='',logo='',local=false;
+    let pages={},reportMeta={},index=0,sets=[],period='',logo='',local=false;
     function draw(){
       const mode=el('range49').selectedIndex,y=+el('year49').value,m=el('month49').selectedIndex+1;
       el('month49').hidden=mode!==0;el('year49').hidden=mode===3;
       const list=docs.filter(d=>mode===3||start(d)&&(mode===2?+fiscal450(d)===y:+start(d).slice(0,4)+543===y&&(mode===1||+start(d).slice(5,7)===m)));
       period=mode===3?'ทุกปี':mode===2?'ปีงบประมาณ '+y:mode===1?'ปี พ.ศ. '+y:thaiMonthName_(m)+' '+y;
-      sets=report49(sortDocumentsByReceiveNumberDesc(list),pages,rule());
+      sets=report49(sortDocumentsByReceiveNumberDesc(list),pages,rule(),reportMeta);
       el('metrics49').innerHTML=sets[0][2].slice(0,4).map(a=>`<span>${a[0]} <b>${num(a[1])}</b></span>`).join('');
       el('tabs49').innerHTML=sets.map(([name],i)=>`<button data-table="${i}" aria-pressed="${i===index}">${name}</button>`).join('');
       const [title,headers,rows]=sets[index];
@@ -349,7 +363,7 @@ const deskTools49=(()=>{
       if(v.version&&snapshot&&v.version!==snapshot){
         say(el('export49'),'มีการเปลี่ยนแปลงทะเบียน กรุณาปิดรายงาน กดรีเฟรช แล้วเปิดใหม่');return;
       }
-      pages=v.pages;draw();buttons.forEach(b=>b.disabled=false);say(el('export49'),'PDF และพิมพ์ใช้ตารางที่เลือก · หากไม่มีตราให้เลือก PNG หรือ JPEG จากเครื่อง');
+      pages=v.pages;reportMeta=v.byDoc||{};draw();buttons.forEach(b=>b.disabled=false);say(el('export49'),'PDF และพิมพ์ใช้ตารางที่เลือก · หากไม่มีตราให้เลือก PNG หรือ JPEG จากเครื่อง');
     }).catch(err=>{if(node.isConnected)say(el('export49'),'อ่านดัชนีไม่ได้ กรุณาเปิดใหม่ก่อนส่งออก')});
   }
 
