@@ -174,7 +174,7 @@
 
   async function quickFileRequest_(docId,includeSignature=false){
     const token=state.token,doc=findDoc(docId),revision=pdfRevision_(doc);
-    const wantInk=includeSignature&&!!doc&&doc.status!=='รอธุรการจ่ายเรื่องให้ผู้รับ';
+    const wantInk=includeSignature&&state.user?.signatureConfigured&&doc?.status!=='รอธุรการจ่ายเรื่องให้ผู้รับ';
     const file=fetchBytes492_(docId,false);
     if(!wantInk)return file;
     return ensurePdfSignature491_(docId,file,token,revision);
@@ -189,14 +189,20 @@
   function fetchBytes492_(docId,includeSignature=false){
     const token=state.token,revision=pdfRevision_(findDoc(docId)),startedAt=performance.now();
     const cached=quickPdfCache.get(docId);
-    if(cached?.token===token&&cached.revision===revision){
+    // A PDF prefetched for reading, or one whose signature fetch failed, must
+    // never satisfy a later director/deputy signing request.
+    const cachedUsable=cached?.token===token&&cached.revision===revision&&
+      (!includeSignature||(cached.includeSignature&&
+        (!cached.result.permissions?.canStamp||!!cached.result.signatureDataUrl)));
+    if(cachedUsable){
       quickPdfCache.delete(docId);quickPdfCache.set(docId,cached);
       metric410('pdf.cache.hit',startedAt);
       return Promise.resolve(cached.result);
     }
-    quickPdfCache.delete(docId);
+    if(cached)quickPdfCache.delete(docId);
     const pending=quickPdfPrefetch.get(docId);
-    if(pending?.token===token&&pending.revision===revision){
+    if(pending?.token===token&&pending.revision===revision&&
+       (!includeSignature||pending.includeSignature)){
       return pending.promise;
     }
     const job={token,revision,includeSignature};quickPdfPrefetch.set(docId,job);
@@ -205,8 +211,9 @@
       if(!result?.file?.base64)throw new Error('ไม่พบข้อมูล PDF');
       if(result.document&&pdfRevision_(result.document)!==revision)throw Error('เอกสารเปลี่ยนแปลง กรุณารีเฟรช');
       const metrics=window.WMK_TIMINGS||(window.WMK_TIMINGS=[]);metrics.push({name:'pdf.fetch',ms:Math.round(performance.now()-startedAt),bytes:result.file.base64.length});if(metrics.length>150)metrics.shift();
-      if(result.document&&result.file.base64.length<16000000){
-        quickPdfCache.set(docId,{token,revision,result});
+      const signatureReady=!includeSignature||!result.permissions?.canStamp||!!result.signatureDataUrl;
+      if(result.document&&result.file.base64.length<16000000&&signatureReady){
+        quickPdfCache.set(docId,{token,revision,result,includeSignature});
         while(quickPdfCache.size>QUICK_PDF_CACHE_LIMIT||Array.from(quickPdfCache.values()).reduce((sum,item)=>sum+item.result.file.base64.length,0)>20000000)quickPdfCache.delete(quickPdfCache.keys().next().value);
       }
       return result;

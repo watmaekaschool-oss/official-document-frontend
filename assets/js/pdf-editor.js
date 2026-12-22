@@ -165,7 +165,7 @@
       if (!result?.file?.base64) throw new Error('ไม่พบข้อมูล PDF');
       if(state.user)state.user.signatureDataUrl=result.signatureDataUrl||'';
       if(result.permissions?.canStamp&&result.signatureUnavailable)
-        throw Error('โหลดลายเซ็นไม่สำเร็จ กรุณาเปิดอีกครั้งก่อนประทับตรา');
+        throw Error(result.signatureError || 'โหลดลายเซ็นไม่สำเร็จ กรุณาตรวจสอบลายเซ็นในชีต Users และโฟลเดอร์ SIGNATURE ก่อนประทับตรา');
       if((result.permissions?.canStamp||result.permissions?.canDispatch)&&!navigator.connection?.saveData)
         window.wmkEnsureLibraries(['pdfLib','html2canvas']).catch(()=>{});
       state.currentDoc = { ...doc, ...result.document };
