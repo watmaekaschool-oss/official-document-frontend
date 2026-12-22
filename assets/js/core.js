@@ -157,6 +157,8 @@
 
   const quickSignatureRequests_=new Map();
   // Coalesce signature requests only within the same signed-in account.
+  // Preserve the server diagnostic: the previous catch discarded it and made
+  // every Drive/Sheet/permission failure look like the same generic message.
   function ownInk492_(token){
     const key=token+'|'+state.user.userId;
     const old=quickSignatureRequests_.get(key);
@@ -164,10 +166,14 @@
     const task={until:Infinity},started=performance.now();
     task.promise=gasCall('getMySignaturePreview',token).then(data=>{
       metric410('signature.fetch',started);
+      if(token!==state.token)throw Error('เซสชันเปลี่ยนระหว่างโหลดลายเซ็น');
+      if(!data?.dataUrl)throw Error(data?.message||'เซิร์ฟเวอร์ไม่ส่งข้อมูลลายเซ็นกลับมา');
       task.until=Date.now()+60000;
-      if(!data?.dataUrl||token!==state.token)throw Error('signature unavailable');
-      return data.dataUrl;
-    }).catch(()=>{if(quickSignatureRequests_.get(key)===task)quickSignatureRequests_.delete(key);return '';});
+      return {dataUrl:data.dataUrl,error:''};
+    }).catch(error=>{
+      if(quickSignatureRequests_.get(key)===task)quickSignatureRequests_.delete(key);
+      return {dataUrl:'',error:String(error?.message||error||'ไม่ทราบสาเหตุ').slice(0,240)};
+    });
     quickSignatureRequests_.set(key,task);
     return task.promise;
   }
@@ -183,7 +189,8 @@
     const [result,ink]=await Promise.all([file,ownInk492_(token)]);
     if(token!==state.token||revision!==pdfRevision_(findDoc(docId)))throw Error('กรุณาเปิดเอกสารใหม่');
     if(!result.permissions?.canStamp)return result;
-    return {...result,signatureDataUrl:ink,signatureUnavailable:!ink};
+    return {...result,signatureDataUrl:ink.dataUrl,signatureUnavailable:!ink.dataUrl,
+      signatureError:ink.error||''};
   }
 
   function fetchBytes492_(docId,includeSignature=false){
