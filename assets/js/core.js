@@ -174,7 +174,7 @@
 
   async function quickFileRequest_(docId,includeSignature=false){
     const token=state.token,doc=findDoc(docId),revision=pdfRevision_(doc);
-    const wantInk=includeSignature&&state.user?.signatureConfigured&&doc?.status!=='รอธุรการจ่ายเรื่องให้ผู้รับ';
+    const wantInk=includeSignature&&!!doc&&doc.status!=='รอธุรการจ่ายเรื่องให้ผู้รับ';
     const file=fetchBytes492_(docId,false);
     if(!wantInk)return file;
     return ensurePdfSignature491_(docId,file,token,revision);
