@@ -157,23 +157,17 @@
 
   const quickSignatureRequests_=new Map();
   // Coalesce signature requests only within the same signed-in account.
-  // Preserve the server diagnostic: the previous catch discarded it and made
-  // every Drive/Sheet/permission failure look like the same generic message.
   function ownInk492_(token){
-    const key=token+'|'+state.user.userId;
+    const key=token+'|'+(state.user?.userId||'');
     const old=quickSignatureRequests_.get(key);
     if(old&&old.until>Date.now())return old.promise;
     const task={until:Infinity},started=performance.now();
     task.promise=gasCall('getMySignaturePreview',token).then(data=>{
       metric410('signature.fetch',started);
-      if(token!==state.token)throw Error('เซสชันเปลี่ยนระหว่างโหลดลายเซ็น');
-      if(!data?.dataUrl)throw Error(data?.message||'เซิร์ฟเวอร์ไม่ส่งข้อมูลลายเซ็นกลับมา');
       task.until=Date.now()+60000;
-      return {dataUrl:data.dataUrl,error:''};
-    }).catch(error=>{
-      if(quickSignatureRequests_.get(key)===task)quickSignatureRequests_.delete(key);
-      return {dataUrl:'',error:String(error?.message||error||'ไม่ทราบสาเหตุ').slice(0,240)};
-    });
+      if(!data?.dataUrl||token!==state.token)throw Error('signature unavailable');
+      return data.dataUrl;
+    }).catch(()=>{if(quickSignatureRequests_.get(key)===task)quickSignatureRequests_.delete(key);return '';});
     quickSignatureRequests_.set(key,task);
     return task.promise;
   }
@@ -189,27 +183,21 @@
     const [result,ink]=await Promise.all([file,ownInk492_(token)]);
     if(token!==state.token||revision!==pdfRevision_(findDoc(docId)))throw Error('กรุณาเปิดเอกสารใหม่');
     if(!result.permissions?.canStamp)return result;
-    return {...result,signatureDataUrl:ink.dataUrl,signatureUnavailable:!ink.dataUrl,
-      signatureError:ink.error||''};
+    const signatureDataUrl=ink||result.signatureDataUrl||state.user?.signatureDataUrl||'';
+    return {...result,signatureDataUrl,signatureUnavailable:!signatureDataUrl};
   }
 
   function fetchBytes492_(docId,includeSignature=false){
     const token=state.token,revision=pdfRevision_(findDoc(docId)),startedAt=performance.now();
     const cached=quickPdfCache.get(docId);
-    // A PDF prefetched for reading, or one whose signature fetch failed, must
-    // never satisfy a later director/deputy signing request.
-    const cachedUsable=cached?.token===token&&cached.revision===revision&&
-      (!includeSignature||(cached.includeSignature&&
-        (!cached.result.permissions?.canStamp||!!cached.result.signatureDataUrl)));
-    if(cachedUsable){
+    if(cached?.token===token&&cached.revision===revision){
       quickPdfCache.delete(docId);quickPdfCache.set(docId,cached);
       metric410('pdf.cache.hit',startedAt);
       return Promise.resolve(cached.result);
     }
-    if(cached)quickPdfCache.delete(docId);
+    quickPdfCache.delete(docId);
     const pending=quickPdfPrefetch.get(docId);
-    if(pending?.token===token&&pending.revision===revision&&
-       (!includeSignature||pending.includeSignature)){
+    if(pending?.token===token&&pending.revision===revision){
       return pending.promise;
     }
     const job={token,revision,includeSignature};quickPdfPrefetch.set(docId,job);
@@ -218,9 +206,8 @@
       if(!result?.file?.base64)throw new Error('ไม่พบข้อมูล PDF');
       if(result.document&&pdfRevision_(result.document)!==revision)throw Error('เอกสารเปลี่ยนแปลง กรุณารีเฟรช');
       const metrics=window.WMK_TIMINGS||(window.WMK_TIMINGS=[]);metrics.push({name:'pdf.fetch',ms:Math.round(performance.now()-startedAt),bytes:result.file.base64.length});if(metrics.length>150)metrics.shift();
-      const signatureReady=!includeSignature||!result.permissions?.canStamp||!!result.signatureDataUrl;
-      if(result.document&&result.file.base64.length<16000000&&signatureReady){
-        quickPdfCache.set(docId,{token,revision,result,includeSignature});
+      if(result.document&&result.file.base64.length<16000000){
+        quickPdfCache.set(docId,{token,revision,result});
         while(quickPdfCache.size>QUICK_PDF_CACHE_LIMIT||Array.from(quickPdfCache.values()).reduce((sum,item)=>sum+item.result.file.base64.length,0)>20000000)quickPdfCache.delete(quickPdfCache.keys().next().value);
       }
       return result;
