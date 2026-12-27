@@ -1,5 +1,5 @@
 import { AppsScriptBridge } from './bridge';
-import type { ProfileMenu, LoginResult, WmkDocument, TeacherTelegramRow } from '../types';
+import type { ProfileMenu, LoginResult, TeacherTelegramRow } from '../types';
 
 const config=window.WMK_CONFIG||{};
 export const bridge=new AppsScriptBridge({gasWebAppUrl:config.gasWebAppUrl||'',appVersion:config.appVersion||'5.0.0',bridgeTimeoutMs:config.bridgeTimeoutMs});
