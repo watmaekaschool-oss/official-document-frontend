@@ -278,7 +278,7 @@
 
       loading('กำลังบันทึกการแก้ไข...');
       try {
-        await gasCall('updateSystemAdminDocumentMetadata', state.token, {
+        const saved521=await gasCall('updateSystemAdminDocumentMetadata', state.token, {
           docId,expectedAt:doc.updatedAt,documentType:form.elements.documentType.value,
           subject,
           fromSender,
@@ -287,7 +287,8 @@
 
         overlay.remove();
         await loadDashboard(true);
-        Swal.fire('สำเร็จ', 'บันทึกการแก้ไขแล้ว โดย workflow และผู้รับเดิมไม่เปลี่ยน', 'success');
+        if(saved521?.register521?.status==='pending')Swal.fire('บันทึกการแก้ไขแล้ว','ทะเบียนคุมรออัปเดต กรุณารัน retryRegister521','warning');
+        else Swal.fire('สำเร็จ', 'บันทึกการแก้ไขแล้ว โดย workflow และผู้รับเดิมไม่เปลี่ยน', 'success');
       } catch (error) {
         showError(error);
       }

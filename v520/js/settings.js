@@ -485,7 +485,8 @@
         });
         close();
         await loadDashboard(true);
-        Swal.fire('บันทึกสำเร็จ', `เพิ่ม ${result.addedCount} คน • ลบ ${result.removedCount} คน • คงสถานะเดิม ${result.retainedCount} คน`, 'success');
+        const waiting=result.register521?.status==='pending';
+        Swal.fire('บันทึกสำเร็จ', `เพิ่ม ${result.addedCount} คน • ลบ ${result.removedCount} คน • คงสถานะเดิม ${result.retainedCount} คน`+(waiting?' • ทะเบียนคุมรออัปเดต กรุณารัน retryRegister521':''), waiting?'warning':'success');
       } catch (error) {
         showError(error);
       }

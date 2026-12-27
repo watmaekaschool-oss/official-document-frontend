@@ -384,16 +384,19 @@
         }else overlay.remove();
         await loadDashboard(true);
 
+        const pending521=success.filter(x=>x.result.register521?.status==='pending').map(x=>x.result.recvNo);
+        const done521=success.filter(x=>x.result.register521?.status==='ok').length;
+        const note521=(done521?'<br>ลงทะเบียนคุมแล้ว '+done521+' ฉบับ':'')+(pending521.length?'<br>รับเอกสารแล้ว แต่ต้องตรวจทะเบียนคุม เลขรับ '+escapeHtml(pending521.join(', '))+' กรุณาตรวจช่องเลขรับและเรียก retryRegister521 โดยไม่ต้องนำเข้าไฟล์ซ้ำ':'');
         if (!failed.length) {
           const firstNo = success[0]?.result?.recvNo || '';
           const lastNo = success[success.length - 1]?.result?.recvNo || '';
 
           Swal.fire({
-            icon: 'success',
+            icon: pending521.length?'warning':'success',
             title: 'เพิ่มหนังสือเรียบร้อย',
-            html: success.length > 1
+            html: (success.length > 1
               ? `เพิ่มสำเร็จ <b>${success.length} ฉบับ</b><br>เลขรับ ${escapeHtml(firstNo)} ถึง ${escapeHtml(lastNo)}`
-              : `เลขรับ <b>${escapeHtml(firstNo)}</b>`,
+              : `เลขรับ <b>${escapeHtml(firstNo)}</b>`)+note521,
           });
           return;
         }
@@ -402,7 +405,7 @@
           icon: 'warning',
           title: success.length?'เพิ่มหนังสือเสร็จแล้วบางส่วน':'ยังไม่มีฉบับที่ยืนยันสำเร็จ',
           html: `<div class="text-left">
-            <p>สำเร็จ <b>${success.length}</b> ฉบับ / ไม่สำเร็จ <b>${failed.length}</b> ฉบับ</p>
+            <p>สำเร็จ <b>${success.length}</b> ฉบับ / ไม่สำเร็จ <b>${failed.length}</b> ฉบับ</p>${note521}
             <div class="batch-upload-failed-list">
               ${failed.slice(0, 8).map((item) =>
                 `<div>• ${escapeHtml(item.job.subject)}<br><small>${escapeHtml(item.message)}</small></div>`

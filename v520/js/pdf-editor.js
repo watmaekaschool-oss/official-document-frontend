@@ -1342,7 +1342,8 @@
         const warn=!finish&&(!tg?.success||tg.skipped||tg.failed);
         const report=finish?'เก็บเข้าแฟ้มแล้ว':tg?.reason||(!tg?'ยังไม่ได้รับผล Telegram':
           (tg.channel==='public'?'กลุ่มประชาสัมพันธ์':'Telegram รายครู')+' · ส่งแล้ว '+(tg.sent||0)+' · ข้าม '+(Number(tg.skipped)||0)+' · ไม่สำเร็จ '+(tg.failed||0));
-        await Swal.fire(finish?'ยุติเรื่องแล้ว':'จ่ายหนังสือสำเร็จ',report,warn?'warning':'success');
+        const waiting=dispatchResult?.register521?.status==='pending';
+        await Swal.fire(finish?'ยุติเรื่องแล้ว':'จ่ายหนังสือสำเร็จ',report+(waiting?' • ทะเบียนคุมรออัปเดต กรุณารัน retryRegister521 โดยไม่ต้องจ่ายซ้ำ':''),warn||waiting?'warning':'success');
       } catch (error) { showError(error); }
     });
   }
