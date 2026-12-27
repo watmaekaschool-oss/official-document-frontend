@@ -1,5 +1,9 @@
-# ชุด GitHub Pages
+# WMK Saraban v5.0.0 — GitHub Pages Frontend
 
-นำ assets ทั้งโฟลเดอร์พร้อมไฟล์ย่อย, index.html, signin.html และ .nojekyll ไปไว้ที่รากของเว็บไซต์ทดสอบ เมื่อเปิด Web App ครั้งแรกด้วย ?action=identity ให้ดาวน์โหลด identity.json และวางข้าง signin.html ตามคู่มือใน docs ของชุดหลัก
+1. Copy the contents of this folder into the existing `official-document-frontend` repository.
+2. Set `public/runtime-config.js` → `gasWebAppUrl` to the existing Apps Script Web App `/exec` URL.
+3. Keep `vite.config.ts` base at `/official-document-frontend/` while the repository slug remains unchanged.
+4. Enable GitHub Pages with GitHub Actions and push to `main`.
+5. Never copy Apps Script source, Script Properties, Bot Tokens, or private reference archives into this repository.
 
-ห้ามเผยแพร่ backend, tests, docs หรือ Script Properties ไฟล์ vercel.json เป็นการตั้งค่าชี้ไปยังระบบเดิม ห้ามนำไปใช้ใน Sandbox หน้า index.html ใช้ลิงก์จาก identity.json และไม่มี API สำหรับรันระบบเอง เปิดระบบจาก Web App /exec
+The frontend calls Apps Script through a hidden HtmlService bridge iframe. Do not replace this with direct cross-origin JSON `fetch` unless the API transport is redesigned and verified.

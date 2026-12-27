@@ -1,0 +1,89 @@
+import type { RuntimeConfig } from '../types';
+
+type Pending = { resolve:(value:unknown)=>void; reject:(error:Error)=>void; timer:number };
+type BridgeMessage = { type:string; nonce:string; requestId?:string; ok?:boolean; result?:unknown; error?:string };
+
+function randomHex(bytes=24):string {
+  const data=new Uint8Array(bytes); crypto.getRandomValues(data);
+  return Array.from(data, b=>b.toString(16).padStart(2,'0')).join('');
+}
+function validGoogleBridgeOrigin(origin:string):boolean {
+  try { const u=new URL(origin); return u.protocol==='https:' && ['script.google.com','script.googleusercontent.com'].includes(u.hostname); }
+  catch { return false; }
+}
+
+export class AppsScriptBridge {
+  private iframe:HTMLIFrameElement|null=null;
+  private nonce='';
+  private bridgeOrigin='';
+  private ready:Promise<void>|null=null;
+  private readyResolve:(()=>void)|null=null;
+  private readyReject:((e:Error)=>void)|null=null;
+  private pending=new Map<string,Pending>();
+  private listener=(event:MessageEvent)=>this.onMessage(event);
+  private config:RuntimeConfig;
+  private disposed=false;
+
+  constructor(config:RuntimeConfig){ this.config=config; }
+
+  connect():Promise<void> {
+    if(this.ready)return this.ready;
+    if(!this.config.gasWebAppUrl || this.config.gasWebAppUrl.includes('PASTE_EXISTING'))
+      return Promise.reject(new Error('ยังไม่ได้ตั้งค่า Apps Script Web App URL ใน public/runtime-config.js'));
+    const url=new URL(this.config.gasWebAppUrl);
+    if(url.protocol!=='https:' || !url.pathname.endsWith('/exec'))
+      return Promise.reject(new Error('Apps Script URL ต้องเป็น HTTPS Web App URL ที่ลงท้ายด้วย /exec'));
+    this.nonce=randomHex(24);
+    this.ready=new Promise<void>((resolve,reject)=>{this.readyResolve=resolve;this.readyReject=reject;});
+    window.addEventListener('message',this.listener);
+    const iframe=document.createElement('iframe');
+    iframe.title='WMK secure Apps Script bridge';
+    iframe.setAttribute('aria-hidden','true');
+    iframe.tabIndex=-1;
+    iframe.style.cssText='position:fixed;width:1px;height:1px;left:-20px;bottom:-20px;border:0;opacity:0;pointer-events:none';
+    const join=url.search?'&':'?';
+    iframe.src=url.toString()+join+'bridge=1&nonce='+encodeURIComponent(this.nonce);
+    this.iframe=iframe;
+    document.body.appendChild(iframe);
+    const timeout=window.setTimeout(()=>this.failReady(new Error('เชื่อมต่อ Apps Script ไม่สำเร็จ กรุณาตรวจสอบ URL และการ Deploy')),this.config.bridgeTimeoutMs||20000);
+    this.ready.finally(()=>window.clearTimeout(timeout)).catch(()=>{});
+    return this.ready;
+  }
+
+  private failReady(error:Error){ if(this.readyResolve){this.readyReject?.(error);this.readyResolve=null;this.readyReject=null;} }
+
+  private onMessage(event:MessageEvent){
+    if(!this.iframe || event.source!==this.iframe.contentWindow)return;
+    if(!validGoogleBridgeOrigin(event.origin))return;
+    const msg=event.data as BridgeMessage;
+    if(!msg || msg.nonce!==this.nonce)return;
+    if(msg.type==='WMK_BRIDGE_READY'){
+      this.bridgeOrigin=event.origin;
+      this.readyResolve?.();this.readyResolve=null;this.readyReject=null;
+      return;
+    }
+    if(msg.type==='WMK_RPC_RESULT' && msg.requestId){
+      const pending=this.pending.get(msg.requestId);if(!pending)return;
+      window.clearTimeout(pending.timer);this.pending.delete(msg.requestId);
+      if(msg.ok)pending.resolve(msg.result);else pending.reject(new Error(msg.error||'Apps Script request failed'));
+    }
+  }
+
+  async call<T>(method:string,...args:unknown[]):Promise<T>{
+    await this.connect();
+    if(this.disposed || !this.iframe?.contentWindow || !this.bridgeOrigin)throw new Error('Apps Script bridge is not ready');
+    if(!/^[A-Za-z0-9_]{1,80}$/.test(method))throw new Error('ชื่อ API ไม่ถูกต้อง');
+    const requestId=randomHex(16);
+    return new Promise<T>((resolve,reject)=>{
+      const timer=window.setTimeout(()=>{this.pending.delete(requestId);reject(new Error('คำขอใช้เวลานานเกินกำหนด กรุณาตรวจสอบสถานะก่อนกดซ้ำ'));},this.config.bridgeTimeoutMs||20000);
+      this.pending.set(requestId,{resolve:resolve as (v:unknown)=>void,reject,timer});
+      this.iframe!.contentWindow!.postMessage({type:'WMK_RPC_REQUEST',nonce:this.nonce,requestId,method,args},this.bridgeOrigin);
+    });
+  }
+
+  dispose(){
+    this.disposed=true;window.removeEventListener('message',this.listener);
+    this.pending.forEach(p=>{window.clearTimeout(p.timer);p.reject(new Error('Bridge closed'));});this.pending.clear();
+    this.iframe?.remove();this.iframe=null;
+  }
+}
