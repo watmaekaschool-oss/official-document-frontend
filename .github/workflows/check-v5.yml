@@ -1,0 +1,34 @@
+name: WMK V5 Build Check
+on:
+  push:
+    branches: [update-v5.0.0]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+      - name: Check output and PDF files
+        run: |
+          test -s dist/index.html
+          test -s dist/runtime-config.js
+          test -s dist/assets/pdfjs-5.6.205/pdf.min.mjs
+          test -s dist/assets/pdfjs-5.6.205/pdf.worker.min.mjs
+          diff -qr public/assets/pdfjs-5.6.205 dist/assets/pdfjs-5.6.205
+          count=$(find public/assets/pdfjs-5.6.205 -type f | wc -l)
+          echo "PDF.js files found $count, expected at least 200"
+          test "$count" -ge 200
