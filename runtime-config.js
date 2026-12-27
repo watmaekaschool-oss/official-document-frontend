@@ -2,6 +2,6 @@
 // Set this to the existing Production Web App /exec URL. Never put Bot Tokens here.
 window.WMK_CONFIG = window.WMK_CONFIG || {
   gasWebAppUrl: 'https://script.google.com/macros/s/AKfycbwuvFnnax-kwjEv55Xkww5FYOW4OpDTvCOPP8GouaLtTghEk0cX7WX506L-jnExOhNf/exec',
-  appVersion: '5.2.0',
+  appVersion: '5.3.0',
   bridgeTimeoutMs: 9000
 };
