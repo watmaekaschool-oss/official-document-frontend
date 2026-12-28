@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env*
+*.tsbuildinfo
+*.log
+*.before-dev
+*.bak
+*.pem
+*.key
+*.p12
+*.zip
+*.pdf
+*.xlsx
+.DS_Store
+.vscode/
+tailwind-build.css
