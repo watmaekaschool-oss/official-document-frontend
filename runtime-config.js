@@ -3,5 +3,5 @@
 window.WMK_CONFIG = window.WMK_CONFIG || {
   gasWebAppUrl: 'https://script.google.com/macros/s/AKfycbwuvFnnax-kwjEv55Xkww5FYOW4OpDTvCOPP8GouaLtTghEk0cX7WX506L-jnExOhNf/exec',
   appVersion: '6.0.0',
-  bridgeTimeoutMs: 9000
+  bridgeTimeoutMs: 20000
 };
