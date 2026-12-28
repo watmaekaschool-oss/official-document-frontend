@@ -1,6 +1,6 @@
 // Never cache sessions, API results, documents, login settings or user media.
-const bucket='wmk-static-590-r1',prefix=new URL(self.registration.scope);
-self.addEventListener('install',e=>e.waitUntil(caches.open(bucket).then(c=>c.addAll(['./v590/start.js','./v590/style.css','./v590/alert.js','./wmk192.png','./wmk512.png'])).then(()=>self.skipWaiting())));
+const bucket='wmk-static-591-r1',prefix=new URL(self.registration.scope);
+self.addEventListener('install',e=>e.waitUntil(caches.open(bucket).then(c=>c.addAll(['./v590/start.js?v=591','./v590/style.css?v=591','./v590/alert.js','./wmk192.png','./wmk512.png'])).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('wmk-static-')&&k!==bucket).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);
