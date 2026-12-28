@@ -41,11 +41,11 @@ export function recordPages(rpc:Rpc,d:Doc,n:number){
  counted.add(key)
  void rpc('wmkRecordPdfPageCount',d.docId,n).catch(()=>counted.delete(key))
 }
-export async function response(rpc:Rpc,d:Doc,revision:string,owner:string,admin:boolean){
- const key=JSON.stringify([owner,revision,d.docId,d.currentFileId,d.updatedAt,d.acknowledgementVersion,admin])
+export async function response(rpc:Rpc,d:Doc,revision:string,owner:string,admin:boolean,working:boolean){
+ const key=JSON.stringify([owner,revision,d.docId,d.currentFileId,d.updatedAt,d.acknowledgementVersion,admin,working])
  if(last?.key===key&&last.expiry>Date.now()&&navigator.onLine)return last.value
  const generation=epoch
- const value=obj(await rpc('getDocumentFileFast',d.docId,true,d.row492||0,admin))
+ const value=obj(await rpc('getDocumentFileFast',d.docId,working,d.row492||0,admin))
  if(d.currentFileId&&obj(value.document).currentFileId!==d.currentFileId)throw Error('ไฟล์เปลี่ยนแล้ว โปรดรีเฟรชทะเบียนก่อนเปิดอีกครั้ง')
  if(generation===epoch&&d.currentFileId&&revision&&str(obj(value.file).base64).length<7500000&&value.file&&!value.signatureUnavailable){
   last={key,value,expiry:Date.now()+45000}

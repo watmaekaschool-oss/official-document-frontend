@@ -18,7 +18,7 @@ function modeFor(pref:Mode){
 }
 function validate(s:unknown){
  const cfg=s as Status
- if(cfg?.engine!=='browser')throw Error('กรุณาเผยแพร่ Apps Script V6.0.0 แล้วเปิดระบบใหม่')
+ if(cfg?.engine!=='browser')throw Error('กรุณาเผยแพร่ Apps Script V6.0.1 แล้วเปิดระบบใหม่')
  return cfg
 }
 export function Spark(){return <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="m10 3 2.6 7L20 13l-7.4 2.6L10 23l-2.7-7.4L1 13l6.3-3L10 3ZM19 1l1.1 3.2L23 5.4l-2.9 1.2L19 10l-1.3-3.4-3-1.2 3-1.2Z"/></svg>}

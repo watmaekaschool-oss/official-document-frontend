@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,useCallback} from 'react'
 import {createRoot} from 'react-dom/client'
+import {Signature} from './Signature'
 import {Login} from './Login'
 import {DashboardView} from './Dashboard'
 import {client,dashboard,guest,native,errorText} from './api'
@@ -10,7 +11,7 @@ import type {Session} from './types'
 
 const hex=(v:ArrayBuffer)=>Array.from(new Uint8Array(v),b=>b.toString(16).padStart(2,'0')).join('')
 const hash=async (v:string)=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))
-const channelName='wmk-410-'+(window.APP_BOOTSTRAP?.webAppUrl||window.WMK_CONFIG?.gasWebAppUrl)
+const channelName='wmk-601-'+location.pathname.replace(/index\.html$/,'')+'-'+(window.APP_BOOTSTRAP?.webAppUrl||window.WMK_CONFIG?.gasWebAppUrl)
 function store(t:string){try{if(t)sessionStorage.setItem('officialDocToken',t);else sessionStorage.removeItem('officialDocToken')}catch{}}
 function App(){
  const [session,set]=useState<Session>(),[notice,say]=useState(''),[starting,start]=useState(false)
@@ -37,7 +38,7 @@ function App(){
    }catch(e){if(alive){store('');say(errorText(e))}}finally{if(alive)start(false)}
   }
   if(saved)void restore(saved)
-  const touch=()=>{touched.current=true}
+  const touch=()=>{if(!saved&&request)touched.current=true}
   window.addEventListener('pointerdown',touch,{once:true})
   window.addEventListener('keydown',touch,{once:true})
   try{
@@ -56,11 +57,12 @@ function App(){
      }
     }catch{}
    }
-   if(!saved)void hash(verifier).then(id=>{if(alive){request=id;c.postMessage({type:'request',id});timer=window.setTimeout(()=>{request=''},4000)}}).catch(()=>{})
+   if(!saved)void hash(verifier).then(id=>{if(alive){request=id;c.postMessage({type:'request',id});timer=window.setTimeout(()=>{request=''},30000)}}).catch(()=>{})
   }catch{}
   return()=>{alive=false;clearTimeout(timer);channel.current?.close();channel.current=null;window.removeEventListener('pointerdown',touch);window.removeEventListener('keydown',touch)}
  },[enter,leave])
  if(starting)return <p role="status" className="loading">กำลังตรวจสอบบัญชี…</p>
+ if(session&&session.user.signatureConfigured===false)return <Signature session={session} leave={()=>leave()} done={()=>set({...session,user:{...session.user,signatureConfigured:true},seed:undefined})}/>
  return session?<DashboardView key={session.user.userId} session={session} leave={leave}/>:<Login enter={enter} notice={notice}/>
 }
 if(!native&&'serviceWorker'in navigator)void navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})

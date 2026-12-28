@@ -44,6 +44,7 @@ export function Login({enter,notice}:{enter:(s:Session)=>void;notice:string}){
   const link=document.createElement('link');link.rel='icon';link.href=favicon
   document.head.append(link);return()=>link.remove()
  },[favicon])
+ const [share,remember]=useState(false)
  const poster=src('LOGIN_POSTER_FILE_ID'),logo=src('LOGIN_LOGO_FILE_ID'),video=src('video')
  function choose(p:Profile){
   if(!list)return
@@ -51,7 +52,7 @@ export function Login({enter,notice}:{enter:(s:Session)=>void;notice:string}){
    if(p.pinMode==='set'&&pin!==again)throw Error('รหัสทั้งสองครั้งไม่ตรงกัน')
    const proof=p.pinMode?{mode:p.pinMode,pin,confirm:again}:null
    code('');confirm('')
-   const r=obj(await guest('chooseWmkProfile410',list.listId,p.slot,device(),proof,'wmk520'))
+   const r=obj(await guest('chooseWmkProfile410',list.listId,p.slot,{...device(),shareTabs:share},proof,'wmk520'))
    if(!str(r.token)||!r.success)throw Error('เปิดบัญชีไม่ได้ กรุณาเลือกชื่ออีกครั้ง')
    enter({token:str(r.token),user:user(r.user),seed:r.dashboard})
   })
@@ -65,9 +66,10 @@ export function Login({enter,notice}:{enter:(s:Session)=>void;notice:string}){
  <div className="school">{logo?<img alt="" src={logo}/>:<Mark/>}{str(cfg.SCHOOL_NAME)||'โรงเรียนวัดแม่กะ'}</div>
  <div className="greeting"><small>WMK &nbsp; / &nbsp; SARABAN</small><h1>{str(cfg.WELCOME_TEXT)||'ยินดีต้อนรับ'}</h1>{cfg.SHOW_ANNOUNCEMENT===true&&<p>{str(cfg.ANNOUNCEMENT)}</p>}</div>
  </section>
- <section className="access"><header><span className="eyebrow">WMK &nbsp; / &nbsp; 6.0.0</span>{cfg.SHOW_CLOCK!==false&&<Clock/>}</header>
+ <section className="access"><header><span className="eyebrow">WMK &nbsp; / &nbsp; 6.0.1</span>{cfg.SHOW_CLOCK!==false&&<Clock/>}</header>
  <div className="entrance">
  {!list?<><Mark/><h2>{str(cfg.SYSTEM_NAME)||'ระบบสารบรรณอิเล็กทรอนิกส์'}</h2><p>เลือกชื่อของคุณเพื่อเข้าสู่หน้าทำงาน</p>
+ <label className="share601"><input type="checkbox" checked={share} onChange={e=>remember(e.target.checked)}/> ใช้เซสชันนี้ในแท็บใหม่บนเครื่องส่วนตัว</label>
  <button className="primary wide" disabled={busy} onClick={()=>run(async()=>set(menu(await guest('getWmkProfileMenu410'))))}>{busy?'กำลังโหลดรายชื่อ…':'เข้าสู่ระบบ'}{icon('next')}</button>
  <a className="btn wide" href="https://wmk-portal.vercel.app/" target="_blank" rel="noreferrer">{icon('grid')} WMK Portal ↗</a></>:<>
  <button disabled={busy} onClick={()=>{choice?pick(undefined):set(undefined);warn('');code('');confirm('');search('')}}>{icon('back')} ย้อนกลับ</button>

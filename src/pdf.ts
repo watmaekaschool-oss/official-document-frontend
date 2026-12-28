@@ -9,8 +9,9 @@ export interface Page{
 export interface Pdf{numPages:number;getPage:(i:number)=>Promise<Page>;destroy:()=>Promise<void>}
 type Engine={GlobalWorkerOptions:{workerSrc:string};getDocument:(x:object)=>{promise:Promise<Pdf>;destroy:()=>Promise<void>;onPassword?:()=>void}}
 const dir=base+'/assets/pdfjs-5.6.205/'
+export function warmPdf():Promise<Engine>{return import(/* @vite-ignore */dir+'pdf.min.mjs')}
 export async function parse(data:Uint8Array){
- const lib:Engine=await import(/* @vite-ignore */dir+'pdf.min.mjs')
+ const lib:Engine=await warmPdf()
  lib.GlobalWorkerOptions.workerSrc=dir+'pdf.worker.min.mjs'
  const task=lib.getDocument({data,cMapUrl:dir+'cmaps/',cMapPacked:true,standardFontDataUrl:dir+'standard_fonts/',wasmUrl:dir+'wasm/',iccUrl:dir+'iccs/',isEvalSupported:false})
  task.onPassword=()=>void task.destroy().catch(()=>{})
@@ -50,4 +51,17 @@ export async function acknowledge(rpc:Rpc,docId:string){
   if(result.success!==true)throw Error('กรุณาตรวจสอบผลการลงนามก่อนทำซ้ำ')
  }
  if(navigator.locks)await navigator.locks.request('wmk-ack-'+docId,sign);else await sign()
+}
+
+export async function preview601(data:string,page:number){
+ let pdf:Pdf|undefined
+ try{
+  pdf=await parse(Uint8Array.from(atob(data.split(',').pop()!),c=>c.charCodeAt(0)))
+  const p=await pdf.getPage(page),v=p.getViewport({scale:1})
+  const viewport=p.getViewport({scale:1450/Math.max(v.width,v.height)})
+  const canvas=document.createElement('canvas')
+  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height)
+  await p.render({canvas,canvasContext:canvas.getContext('2d')!,viewport}).promise
+  return [canvas.toDataURL('image/jpeg',.84)]
+ }catch{return []}finally{await pdf?.destroy().catch(()=>{})}
 }

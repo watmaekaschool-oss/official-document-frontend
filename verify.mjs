@@ -13,7 +13,7 @@ for(const file of paths){
 assert.equal(roots,1)
 for(const cfg of ['app','workers','node'])assert(JSON.parse(readText('tsconfig.'+cfg+'.json')).compilerOptions.strict)
 const methods=JSON.parse(readText('src/methods.ts').split(' = ')[1].split(' as const')[0])
-assert.equal(Object.keys(methods).length,92)
+assert.equal(Object.keys(methods).length,91)
 const backend='../02-Apps-Script'
 if(existsSync(backend)){
  const gs=ls(backend).filter(x=>x.endsWith('.gs')).map(x=>readText(join(backend,x)))

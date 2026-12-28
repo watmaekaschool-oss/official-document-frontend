@@ -1,39 +1,43 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {base,bytes,download,errorText,obj,role,rows,str,type Rpc} from './api'
+import {base,bytes,errorText,obj,role,rows,str,type Rpc} from './api'
 import type {Doc,Dashboard,Obj,DispatchCommand,StampCommand} from './types'
 import {Sheet,useTask} from './Common'
 import {icon} from './Desk'
-import {acknowledge,parse,type Pdf,type View} from './pdf'
+import {acknowledge,preview601,warmPdf,parse,type Pdf,type View} from './pdf'
 import {acquire,release,clear,response,recordPages} from './PdfCache'
 import {PageView,Layer} from './Pages'
 import {makeStamp,compose,type Box,type Ink} from './Stamp'
 import {Assistant,Spark} from './Assistant'
 import {Details} from './Details'
 
-type Props={doc:Doc;rpc:Rpc;db:Dashboard;close:()=>void;move:(delta:number)=>void;saved:(msg:string,next:boolean)=>Promise<void>}
-export function Workspace({doc,rpc,db,close,move,saved}:Props){
+type Props={working:boolean;perform:()=>void;doc:Doc;rpc:Rpc;db:Dashboard;close:()=>void;move:(delta:number)=>void;saved:(msg:string,next:boolean)=>Promise<void>}
+export function Workspace({working,perform,doc,rpc,db,close,move,saved}:Props){
  const [pdf,show]=useState<Pdf>(),[n,page]=useState(1),[v,view]=useState<View>(),[scale,zoom]=useState(1),[rotation,rotate]=useState(0)
  const [file,set]=useState<Obj>({}),[people,list]=useState<Obj[]>([]),[sig,image]=useState<HTMLImageElement>(),[admin,force]=useState(false)
  const [panel,tab]=useState(''),[note,write]=useState(''),[department,dept]=useState(''),[choices,mark]=useState<string[]>([]),[ink,draw]=useState<Ink>({}),[pen,toggle]=useState(false),[color,tint]=useState('#1254c0'),[width,weight]=useState(3)
  const [type,route]=useState('บางคน'),[priority,level]=useState('ปกติ'),[ids,pick]=useState<string[]>([]),[review,confirm]=useState(false),[ai,ask]=useState(false)
  const [positions,place]=useState<Box[]>([{x:.57,y:.07,page:1,size:160},{x:.05,y:.44,page:1,size:194},{x:.05,y:.74,page:1,size:270}])
  const {busy,error,warn,run}=useTask(),live=useRef(true),opened=useRef(false),start=useRef([0,0,0,0])
+ const stampPage=useRef(0)
  const {docId}=doc,permissions=obj(file.permissions),current=obj(file.document),source=str(obj(file.file).base64),expectedFileId=str(current.currentFileId)
- const canStamp=permissions.canStamp===true,dispatch=permissions.canDispatch===true,acting=str(permissions.actingRole)||db.user.role,clerk=role(acting)==='ธุรการ',director=acting==='ผู้อำนวยการ',me=db.user
+ const canStamp=working&&permissions.canStamp===true,dispatch=working&&permissions.canDispatch===true,acting=str(permissions.actingRole)||db.user.role,clerk=role(acting)==='ธุรการ',director=acting==='ผู้อำนวยการ',me=db.user
  const finish=type==='ยุติเรื่อง',editing=panel==='edit',hasInk=Object.values(ink).some(a=>a.length)
  const targets=people.filter(p=>!finish&&(type==='บางคน'?ids.includes(str(p.userId)):type!=='ประชาสัมพันธ์ครู'||p.role==='ครู'))
  const change=(i:number,p:Box)=>place(old=>old.map((b,j)=>i===j?p:b))
  useEffect(()=>{
   let active=true,parsed:Pdf|undefined
   live.current=true
-  void response(rpc,doc,db.revision,me.userId,admin).then(async r=>{
+  void warmPdf().catch(()=>{})
+  void response(rpc,doc,db.revision,me.userId,admin,working).then(async r=>{
    if(!active)return
    const data=obj(r),d=obj(data.document),content=str(obj(data.file).base64)
    if(d.docId!==docId||!content||!str(d.currentFileId))throw Error('ข้อมูลเอกสารไม่สมบูรณ์')
    set(data)
+   if(working)tab(obj(data.permissions).canDispatch||obj(data.permissions).canStamp?'edit':me.role==='ครู'?'':'info')
    const signature=str(data.signatureDataUrl)
    if(/^data:image\//.test(signature)){const im=new Image();im.onload=()=>{if(active)image(im)};im.src=signature}
-   if(obj(data.permissions).canDispatch)void rpc('listActiveUsers').then(users=>{if(active)list(rows(users))}).catch(e=>warn(errorText(e)))
+   if(working&&obj(data.permissions).canDispatch)void rpc('getTelegramDispatchStampPage',docId).then(r=>{if(active)stampPage.current=Number(obj(r).page)||0}).catch(()=>{})
+   if(working&&obj(data.permissions).canDispatch)void rpc('listActiveUsers').then(users=>{if(active)list(rows(users))}).catch(e=>warn(errorText(e)))
    const key=JSON.stringify([me.userId,docId,d.currentFileId,d.acknowledgementVersion])
    const result=await acquire(key,()=>parse(bytes(content)),()=>{}) as Pdf
    if(!active){release(result,false);return}
@@ -69,7 +73,7 @@ export function Workspace({doc,rpc,db,close,move,saved}:Props){
   if(!live.current)return
   let result:Obj,extra=''
   if(dispatch){
-   const payload:DispatchCommand={docId,expectedFileId,type,priority,userIds:targets.map(p=>str(p.userId)),base64,acknowledgementBox:box}
+   const payload:DispatchCommand={telegramImages:finish?[]:await preview601(base64,stampPage.current>0&&stampPage.current<=pdf.numPages?stampPage.current:positions[2].page),docId,expectedFileId,type,priority,userIds:targets.map(p=>str(p.userId)),base64,acknowledgementBox:box}
    result=obj(await rpc('dispatchDocument',payload))
   }else{
    const placements=stamps.map(({pos})=>{
@@ -86,9 +90,10 @@ export function Workspace({doc,rpc,db,close,move,saved}:Props){
   }
   if(result.success!==true)throw Error('ตรวจผลในทะเบียนก่อนดำเนินการอีกครั้ง')
   const tg=obj(result.telegramResult)
+  if(tg.counts)extra+=' · ส่งภาพ '+str(obj(tg.counts).photo)+' กลุ่ม · PDF '+str(obj(tg.counts).document)+' กลุ่ม'
   if(tg.failed||tg.skipped||tg.reason)extra+=' · Telegram '+(str(tg.reason)||('ไม่สำเร็จ '+(Number(tg.failed)||0)+' ข้าม '+(Number(tg.skipped)||0)))
   if(obj(result.register521).status==='pending')extra+=' · ทะเบียนคุมรอซิงก์ โปรดตรวจ retryRegister521 โดยไม่จ่ายซ้ำ'
-  clear();await saved((finish&&dispatch?'ยุติเรื่องแล้ว':'บันทึกสำเร็จ')+extra,!admin&&!tg.failed)
+  clear();await saved((finish&&dispatch?'ยุติเรื่องแล้ว':'บันทึกสำเร็จ')+extra,!admin&&!tg.failed&&tg.success!==false)
  }
  function print(){
   const u=URL.createObjectURL(new Blob([bytes(source)],{type:'application/pdf'}))
@@ -99,6 +104,8 @@ export function Workspace({doc,rpc,db,close,move,saved}:Props){
  const limit=(s:number)=>zoom(Math.max(.6,Math.min(4,s)))
  return <Sheet title={doc.recvNo+' · '+doc.subject} kind="workspace" locked={busy} close={()=>{if(dirty())close()}}>
  <div className="toolbar">
+ {!working&&(permissions.canStamp===true||permissions.canDispatch===true||db.inbox.some(d=>d.docId===docId))&&<button className="primary" onClick={perform}>{permissions.canDispatch?'จ่ายเรื่อง':permissions.canStamp?'ประทับตรา':'ดำเนินการ'}</button>}
+ <strong className="mode601">{working?'ทำงาน':'อ่านอย่างเดียว'}</strong>
  <button aria-label="หน้าก่อน" disabled={n<=1} onClick={()=>jump(n-1)}>{icon('prev')}</button>
  <button onClick={()=>changePanel('pages')}>{n} / {pdf?.numPages||'…'}</button>
  <button aria-label="หน้าถัดไป" disabled={!pdf||n>=pdf.numPages} onClick={()=>jump(n+1)}>{icon('next')}</button>
@@ -106,23 +113,23 @@ export function Workspace({doc,rpc,db,close,move,saved}:Props){
  <button aria-label="หมุน" disabled={editing} onClick={()=>{view(undefined);rotate((rotation+90)%360)}}>{icon('turn')}</button>
  <button disabled={!pdf} onClick={()=>changePanel('info')}>รายละเอียด</button>
  <button aria-label="พิมพ์" disabled={!pdf} onClick={print}>{icon('print')}</button>
- <button aria-label="ดาวน์โหลด" disabled={!pdf} onClick={()=>download(new Blob([bytes(source)],{type:'application/pdf'}),doc.recvNo.replaceAll('/','-')+'.pdf')}>{icon('down')}</button>
+
  <button disabled={!pdf} onClick={()=>ask(true)}><Spark/> AI</button>
- {db.inbox.some(d=>d.docId===docId)&&<button className="primary" disabled={busy||!pdf||editing} onClick={()=>window.confirm('ลงนามรับทราบหนังสือฉบับนี้')&&run(async()=>{await acknowledge(rpc,docId);clear();await saved('ลงนามแล้ว',false)})}>รับทราบ</button>}
+ {working&&db.inbox.some(d=>d.docId===docId)&&<button className="primary" disabled={busy||!pdf||editing} onClick={()=>window.confirm('ลงนามรับทราบหนังสือฉบับนี้')&&run(async()=>{await acknowledge(rpc,docId);clear();await saved('ลงนามแล้ว',false)})}>รับทราบ</button>}
  {(canStamp||dispatch)&&<button className="primary" disabled={!v||busy} onClick={()=>changePanel('edit')}>{editing?'ปิดเครื่องมือ':dispatch?'จ่ายเรื่อง':'ประทับตรา'}</button>}
- {!editing&&<><button onClick={()=>move(-1)}>ฉบับก่อน</button><button onClick={()=>move(1)}>ฉบับถัดไป</button></>}
+ {!working&&<><button onClick={()=>move(-1)}>ฉบับก่อน</button><button onClick={()=>move(1)}>ฉบับถัดไป</button></>}
  </div>
  {error&&<p role="alert">{error}</p>}
- <div className="workbody"><div className="scrollpdf" onTouchStart={e=>{const [a,b]=Array.from(e.touches);start.current=[a.clientX,a.clientY,b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0,scale]}} onTouchMove={e=>{const [a,b]=Array.from(e.touches);if(b&&start.current[2]&&!pen)limit(start.current[3]*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/start.current[2])}} onTouchEnd={e=>{const [x,y,d]=start.current,t=e.changedTouches[0];if(!editing&&!d&&scale<=1&&Math.abs(x-t.clientX)>100&&Math.abs(y-t.clientY)<55)move(x>t.clientX?1:-1)}}>
+ <div className="workbody"><div className="scrollpdf" onTouchStart={e=>{const [a,b]=Array.from(e.touches);start.current=[a.clientX,a.clientY,b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0,scale]}} onTouchMove={e=>{const [a,b]=Array.from(e.touches);if(b&&start.current[2]&&!pen)limit(start.current[3]*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/start.current[2])}} onTouchEnd={e=>{const [x,y,d]=start.current,t=e.changedTouches[0];if(!working&&!d&&scale<=1&&Math.abs(x-t.clientX)>100&&Math.abs(y-t.clientY)<55)move(x>t.clientX?1:-1)}}>
  {!pdf?<p role="status">{error?'ไม่สามารถเปิดไฟล์ได้':'กำลังโหลด PDF…'}</p>:<div className="paper" style={{width:'min('+scale*100+'%, '+scale*860+'px)'}}>
  <PageView key={n+'-'+rotation} n={n} pdf={pdf} turn={rotation} ready={ready} fail={warn}/>
  {editing&&v&&<Layer v={v} stamps={visible} move={(i,p)=>change(positions.indexOf(visible[i].pos),p)} lines={ink[n]||[]} change={a=>draw({...ink,[n]:a})} pen={pen} color={color} width={width}/>}</div>}
  </div>
  {panel&&pdf&&<section className="tools">
  {panel==='pages'&&<div className="thumbs">{Array.from({length:Math.min(pdf.numPages,7)},(_,i)=>Math.max(1,Math.min(n-3,pdf.numPages-6))+i).map(i=><button key={i} aria-pressed={n===i} onClick={()=>jump(i)}><PageView n={i} mini pdf={pdf} fail={warn}/>{i}</button>)}<label>ไปหน้า<input type="number" min={1} max={pdf.numPages} onChange={e=>jump(+e.target.value)}/></label></div>}
- {panel==='info'&&<Details {...{rpc,doc,db,saved,source,expectedFileId}} admin={()=>{force(true);show(undefined);view(undefined);set({});image(undefined);tab('')}}/>}
+ {panel==='info'&&<Details readOnly={!working} {...{rpc,doc,db,saved,source,expectedFileId}} admin={()=>{force(true);show(undefined);view(undefined);set({});image(undefined);tab('')}}/>}
  {editing&&<fieldset disabled={busy}>
- {dispatch?<><label>การจ่ายเรื่อง<select value={type} onChange={e=>route(e.target.value)}>{['บางคน','ทุกคน','ประชาสัมพันธ์ครู','เวียนคณะครู','ยุติเรื่อง'].map(t=><option key={t}>{t}</option>)}</select></label>
+ {dispatch?<><p className="help601">{finish?'เก็บเข้าแฟ้มโดยไม่ส่ง Telegram':type==='บางคน'?'ส่งภาพและ PDF เข้ากลุ่มของครูที่เลือก สมาชิกทั้งกลุ่มจะเห็นไฟล์':type==='ทุกคน'?'ส่งภาพและ PDF ให้ทุกกลุ่มครูที่เปิดใช้งาน':'ส่งภาพและ PDF ไปกลุ่มเดียวกับรองผู้อำนวยการ'}</p><label>การจ่ายเรื่อง<select value={type} onChange={e=>route(e.target.value)}>{['บางคน','ทุกคน','ประชาสัมพันธ์ครู','เวียนคณะครู','ยุติเรื่อง'].map(t=><option key={t}>{t}</option>)}</select></label>
  {!finish&&<label>ความเร่งด่วน<select value={priority} onChange={e=>level(e.target.value)}><option>ปกติ</option><option>ด่วน</option></select></label>}
  {type==='บางคน'&&people.map(p=><label key={str(p.userId)}><input type="checkbox" checked={ids.includes(str(p.userId))} onChange={e=>pick(e.target.checked?[...ids,str(p.userId)]:ids.filter(id=>id!==p.userId))}/>{str(p.name)} · {str(p.role)}</label>)}</>:<>
  <h3>{admin?'แก้ตราโดยไม่เปลี่ยนคิว':acting}</h3>

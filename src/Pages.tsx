@@ -9,7 +9,7 @@ export function PageView({pdf,n,turn=0,ready,mini=false,fail}:{pdf:Pdf;n:number;
   void pdf.getPage(n).then(async p=>{
    if(!live)return
    const rotation=(p.rotate+turn)%360,v=p.getViewport({scale:1,rotation})
-   const scale=mini?90/v.width:Math.min(2.5,Math.sqrt(6500000/(v.width*v.height)))
+   const scale=mini?90/v.width:Math.min(2.5,Math.max(1.25,Math.min(window.innerWidth,860)*window.devicePixelRatio/v.width),Math.sqrt(6500000/(v.width*v.height)))
    const viewport=p.getViewport({scale,rotation})
    canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height)
    const task=p.render({canvas,canvasContext:canvas.getContext('2d')!,viewport})
