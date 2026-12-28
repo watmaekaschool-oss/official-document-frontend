@@ -27,7 +27,7 @@ async function invoke(method:Method,args:unknown[]):Promise<unknown>{
  if(!navigator.onLine)throw Error('ออฟไลน์ กรุณาเชื่อมต่อแล้วลองอีกครั้ง')
  if(!native){
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('ตรวจสอบ URL ของ Apps Script')
-  bridge??=new AppsScriptBridge({gasWebAppUrl:url,appVersion:'6.0.0',bridgeTimeoutMs:window.WMK_CONFIG?.bridgeTimeoutMs})
+  bridge??=new AppsScriptBridge({gasWebAppUrl:url,appVersion:'6.0.1',bridgeTimeoutMs:window.WMK_CONFIG?.bridgeTimeoutMs})
   const current=bridge
   try{await current.connect()}catch(e){current.dispose();if(bridge===current)bridge=undefined;throw e}
   return current.call(method,...args)
@@ -49,7 +49,7 @@ export function client(token='',alive=()=>true,expired=()=>{}):Rpc{
   if(!isMethod(method))throw Error('ไม่อนุญาตคำสั่งนี้')
   const input=!token?args:forms.has(method)?[{...obj(args[0]),sessionToken:token}]:[token,...args]
   if(input.length>methods[method].length)throw Error('จำนวนข้อมูลเกินสัญญา API')
-  const key=/^(get|list|people49|reportData49|wmkGet)/.test(method)?method+JSON.stringify(args):''
+  const key=/^(get|list|people49|wmkGet)/.test(method)?method+JSON.stringify(args):''
   let task=key?reads.get(key):undefined
   if(!task){task=invoke(method,input);if(key)reads.set(key,task)}
   try{

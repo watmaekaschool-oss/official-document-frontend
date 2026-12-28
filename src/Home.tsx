@@ -107,11 +107,11 @@ export function Home({p}:{p:HomeData}){
  {p.teacher?<button onClick={()=>p.go('acknowledged',true)}>{icon('acknowledged')}<span>รับทราบแล้ว<b>{num(p.items.find(t=>t[0]==='acknowledged')?.[2].length||0)} ฉบับ</b></span></button>:<button onClick={()=>p.go("paper",true)}>{icon("leaf")}<span>ประหยัดกระดาษ<b>{p.sheets}</b></span></button>}
  </div>
  <div className="box591 shortcuts591"><h2>ทางลัด</h2><div>
- {p.clerk&&<button onClick={()=>p.go("upload",true)}>{icon('plus')}นำเข้าหนังสือ</button>}
+ {p.clerk&&<button onClick={()=>p.go("upload",true)}>{icon('plus')}เลขรับและนำเข้า</button>}
  <button onClick={()=>p.go('all',true)}>{icon('all')}{p.teacher?'หนังสือของฉัน':'ทะเบียนหนังสือรับ'}</button>
- {!p.teacher&&<button onClick={()=>p.go("reports",true)}>{icon('chart')}รายงานสารบรรณ</button>}
+
  <a href="https://wmk-cal2.vercel.app/" target="_blank" rel="noopener noreferrer">{icon('calendar')}ปฏิทินโรงเรียน</a>
- <button onClick={()=>p.go("bulk",true)}>{icon('down')}ดาวน์โหลดเอกสาร</button>
+
  <a href="https://wmk-portal.vercel.app/" target="_blank" rel="noopener noreferrer">{icon('grid')}WMK Portal ↗</a>
  </div></div>
  <div className="box591 recent591"><div className="head591"><h2>หนังสือเข้าล่าสุด</h2><button onClick={()=>p.go('all',true)}>{p.teacher?'ดูหนังสือของฉัน':'ดูหนังสือทั้งหมด'} →</button></div>

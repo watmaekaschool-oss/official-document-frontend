@@ -35,8 +35,8 @@ if (/^[a-f0-9]{40}$/i.test(process.env.GITHUB_SHA || '')) {
  const revision = process.env.GITHUB_SHA.slice(0,12)
  for (const file of ['dist/index.html','dist/sw.js']) {
    const current=read(file,'utf8')
-   const tagged=current.replace(/\?v=600b?\b/g,'?v='+revision)
-     .replaceAll('wmk-static-600-r3','wmk-static-'+revision)
+   const tagged=current.replace(/\?v=601b?\b/g,'?v='+revision)
+     .replaceAll('wmk-static-601-r1','wmk-static-'+revision)
    write(file,tagged)
  }
 }

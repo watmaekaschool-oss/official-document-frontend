@@ -187,3 +187,37 @@ html.dark590 #wmk450 #rail410 .health591 button{color:#ffacc7!important}
 @media print{@page{size:A4 landscape;margin:12mm}.shell,.content,.body,.panel,.tablewrap{display:block;overflow:visible;padding:0;margin:0;background:white;color:black;border:0;box-shadow:none;container-type:normal}.shell :is(.top,.bottom,.side,.heading,.filters,.toast){display:none}.report table{font-size:10pt;table-layout:auto}td,th{padding:5px;min-width:0;color:black;background:white}tr{break-inside:avoid}}
 .side nav button small,.drawer nav button small{white-space:nowrap;flex-shrink:0}.side nav button,.drawer nav button{gap:10px;padding-inline:10px}.art{overflow:visible}.heading button{min-width:44px}.report>details{margin-bottom:16px}.entry input{flex:none}.bottom{gap:8px}.bottom button span{overflow-wrap:normal}.toolbar button{scroll-margin-inline:15px}
 @media print{.report>details{display:none}}
+
+/* Register and signing */
+.sign601{display:grid;min-height:100dvh;place-items:center;background:var(--tint);padding:16px}
+.sign601 .panel{width:min(100%,620px);border-top:5px solid var(--accent);padding:clamp(16px,4vw,36px);min-width:0}
+.sign601 small,.mode601{font-weight:700;color:var(--accent)}
+.sign601 h1{font-size:clamp(21px,5vw,29px);margin:.45rem 0}
+.sign601 canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;background:#fff;border-radius:12px;outline:2px dashed #98788a;margin:22px 0}
+.sign601 .actions,.rowButtons{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.sign601 .actions{border:0;padding:0;margin:0}
+.rowButtons button,.sign601 button,.calendarLink,.calendarTop{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.calendarLink,.calendarTop{color:inherit;text-decoration:none;border-radius:12px;padding:8px 12px}
+.calendarLink{justify-content:flex-start;font-weight:600}
+.calendarLink:hover,.calendarTop:hover,.records .row601:hover{background:var(--tint)}
+.calendarLink svg,.calendarTop svg,.rowButtons svg{width:20px;height:20px;flex:none}
+.help601{color:var(--fg);background:var(--tint);padding:12px 16px;border-inline-start:3px solid var(--accent);border-radius:8px;line-height:1.7}
+.mode601{white-space:nowrap;padding-inline:8px}
+.records .entry.row601{display:grid;grid-template-columns:minmax(0,1fr) auto auto 44px;gap:10px;padding:15px 4px}
+.records .entry.row601.select601{grid-template-columns:40px minmax(0,1fr) auto auto 44px}
+.row601 .subject{min-width:0;overflow-wrap:anywhere}
+.row601 .rowButtons button{padding:8px 12px}
+.row601 .tag{max-width:185px;white-space:normal}
+@media(max-width:1150px){
+ .records .entry.row601,.records .entry.row601.select601{grid-template-columns:34px minmax(0,1fr) 44px;gap:6px}
+ .records .row601>.subject{grid-area:1/1/2/3}
+ .records .select601>.subject{grid-column:2}
+ .records .select601>label{grid-area:1/1}
+ .records .row601>.tag{grid-area:2/1/3/4;max-width:100%;width:fit-content}
+ .records .row601>.rowButtons{grid-area:3/1/4/4}
+ .records .row601>button:last-child{grid-area:1/3}
+ .records .row601 .rowButtons button{flex:1 1 100px;min-height:44px}
+ .calendarTop{padding:6px}
+}
+.entrance .share601{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;line-height:1.5;margin:.5rem 0;color:var(--fg)}
+.share601 input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:var(--accent)}

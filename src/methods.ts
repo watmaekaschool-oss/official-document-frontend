@@ -223,9 +223,9 @@ export const methods = {
  "getUserDocumentPrefs": [
   "sessionToken"
  ],
- "getProcessingTimeReport": [
+ "enrollSignature601": [
   "sessionToken",
-  "filters"
+  "image"
  ],
  "getBulkDocumentFiles": [
   "sessionToken",
@@ -284,9 +284,6 @@ export const methods = {
   "until"
  ],
  "team49": [
-  "token"
- ],
- "reportData49": [
   "token"
  ],
  "changeDue49": [

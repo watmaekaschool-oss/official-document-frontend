@@ -1,7 +1,7 @@
 export type Role = 'ผู้อำนวยการ' | 'รองผู้อำนวยการ' | 'ครู' | 'ธุรการ';
 export interface Profile { slot:number; name:string; role:string; roleLabel:string; hint?:string; pinMode?:'set'|'enter'; }
 export interface ProfileMenu { listId:string; profiles:Profile[]; }
-export interface WmkUser { userId:string; username:string; name:string; role:string; roleLabel?:string; email?:string; department?:string; }
+export interface WmkUser { signatureConfigured?:boolean; userId:string; username:string; name:string; role:string; roleLabel?:string; email?:string; department?:string; }
 export interface WmkDocument {
   docId:string; recvNo:string; subject:string; fromSender:string; status:string; currentRole:string;
   createdAt?:string; updatedAt?:string; priority?:string; recipientCount?:number; ackCount?:number;
@@ -18,4 +18,4 @@ export type Dashboard={user:WmkUser;all:Doc[];action:Doc[];inbox:Doc[];acknowled
 export type Slot={pageIndex:number;slot:number;x:number;y:number;width:number;height:number;angle:number}
 export type Notice={id:string;title:string;docId:string;body:string;read:boolean}
 export type StampCommand={docId:string;expectedFileId:string;base64:string;stampMeta:Obj;adminEditOnly:boolean}
-export type DispatchCommand={docId:string;expectedFileId:string;type:string;priority:string;userIds:string[];base64:string;acknowledgementBox:{pageIndex:number;slots:Slot[];capacity:number;box:Omit<Slot,'pageIndex'|'slot'>}|null}
+export type DispatchCommand={telegramImages:string[];docId:string;expectedFileId:string;type:string;priority:string;userIds:string[];base64:string;acknowledgementBox:{pageIndex:number;slots:Slot[];capacity:number;box:Omit<Slot,'pageIndex'|'slot'>}|null}

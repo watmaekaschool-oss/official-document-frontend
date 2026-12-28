@@ -10,14 +10,14 @@ export function Operations({rpc,admin}:{rpc:Rpc;admin:boolean}){
   void run(async()=>{
    const write=method==='backupRegister49'||method==='wmkStartPaperSync'
    if(write&&!confirm(method==='backupRegister49'?'สร้างสำเนาทะเบียนในโฟลเดอร์สำรองเดิมหรือไม่':'ยืนยันเริ่มซิงก์จำนวนหน้า PDF หรือไม่'))return
-   const args=method==='events49'?[append?table.length:0,append?until:0]:method==='getProcessingTimeReport'?[{}]:method==='wmkStartPaperSync'?[true]:[]
+   const args=method==='events49'?[append?table.length:0,append?until:0]:method==='wmkStartPaperSync'?[true]:[]
    const res=await rpc(method,...args),d=obj(res)
    let records:string[][]=[]
    next(false);say('')
    if(method==='events49'){records=lines(d.data);next(!!d.more);end(Number(d.end))}
    if(method==='team49'||method==='health49'||method==='backupList49')records=lines(res)
    if(method==='getPendingRecipientDetails49')records=rows(res).map(p=>[str(p.docId),str(p.name),str(p.assignedAt)])
-   if(method==='getProcessingTimeReport')records=rows(d.rows).map(p=>[str(p.recvNo),str(p.subject),str(p.status),str(p.totalHours)+' ชั่วโมง',str(p.pendingDays)+' วันค้าง'])
+
    if(method==='wmkGetPaperStats')records=[['ไฟล์ที่นับแล้ว',str(d.scannedFiles)+' / '+str(d.totalFiles)],['จำนวนหน้า',str(d.totalPages)],['ไฟล์ประมาณการ',str(d.estimatedFiles)],['ซิงก์ล่าสุด',str(d.lastSync)]]
    if(method==='wmkStartPaperSync')say(d.started?'เริ่มซิงก์แล้ว':'ยังไม่ได้เริ่ม โปรดตรวจการเปิดใช้ซิงก์จำนวนหน้า')
    if(method==='backupRegister49')say('สร้างสำเนาทะเบียนแล้ว '+str(res))
@@ -33,7 +33,7 @@ export function Operations({rpc,admin}:{rpc:Rpc;admin:boolean}){
   if(!Array.isArray(v))return []
   return v.filter(Array.isArray).map(row=>row.map((x:unknown)=>typeof x==='boolean'?x?'ผ่าน':'ตรวจสอบ':str(x)))
  }
- const labels:Partial<Record<Method,string>>={getProcessingTimeReport:'ระยะเวลาดำเนินการ',team49:'รายชื่อผู้รับ',getPendingRecipientDetails49:'ค้างรับทราบ',wmkGetPaperStats:'จำนวนหน้า PDF'}
+ const labels:Partial<Record<Method,string>>={team49:'รายชื่อผู้รับ',getPendingRecipientDetails49:'ค้างรับทราบ',wmkGetPaperStats:'จำนวนหน้า PDF'}
  if(admin)Object.assign(labels,{events49:'ประวัติระบบ',health49:'ตรวจชีตและโฟลเดอร์',refreshAdminSystemStatus:'สถานะล่าสุด',wmkStartPaperSync:'ซิงก์จำนวนหน้า',backupRegister49:'สำรองทะเบียน',backupList49:'รายการสำรองทะเบียน'})
  return <details><summary>ติดตามงานและตรวจสอบข้อมูล</summary><fieldset disabled={busy}><div className="actions">{Object.entries(labels).map(([k,v])=><button key={k} onClick={()=>read(k as Method)}>{v}</button>)}</div>
  <p role="status">{busy?'กำลังโหลด…':error||msg}</p>
