@@ -2,23 +2,64 @@ import {useState,useEffect,type ReactNode} from 'react'
 import {fileData,role,obj,rows,str,type Rpc} from './api'
 import type {Obj,Dashboard,WmkUser} from './types'
 import type {Method} from './methods'
-import {Account,Operations} from './Operations'
+import {icon} from './Desk'
+import {Operations} from './Operations'
 import {Policy} from './Assistant'
 import {Sheet,useTask} from './Common'
 type Props={rpc:Rpc;db:Dashboard;user:WmkUser;refresh:()=>Promise<void>}
-const menu:Record<string,string>={listMySessions:'อุปกรณ์',getLoginActivityLog:'ประวัติเข้าระบบ',pin:'เปลี่ยน PIN',people49:'บุคลากร',listExecutiveUsersForPinReset:'รีเซ็ต PIN',getApplicationSettings:'เลขรับและนำเข้า',rules:'ตรารับและกำหนดเวลา',getLoginAdmin:'หน้าเข้าสู่ระบบ',getWmkWorkLinks:'ลิงก์งาน',getBackupHistory:'สำรองข้อมูล',getSystemHealth499:'สถานะระบบ',checkDuplicateRegistry:'ตรวจรายการซ้ำ',runPdfIntegrityCheck:'ตรวจ PDF',getTelegramNotificationSettings:'ข้อความแจ้งเตือน',ai:'WMK AI',listUsersForAdmin:'สิทธิ์บัญชี'}
-export function Settings(props:Props){
- const [tab,show]=useState('listMySessions')
- const r=role(props.user.role),keys=Object.keys(menu).filter((_,i)=>i<2||i===2&&['รองผู้อำนวยการ','ผู้อำนวยการ'].includes(r)||i>2&&r==='ธุรการ')
- return <section className="panel"><div className="actions">{keys.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>show(k)}>{menu[k]}</button>)}</div>
- <h2>{menu[tab]}</h2>{tab==='listMySessions'&&<Account rpc={props.rpc}/>}{tab==='getSystemHealth499'&&<Operations rpc={props.rpc} admin/>}{tab==='ai'?<Policy call={props.rpc}/>:<Section key={tab} {...props} tab={tab}/>}</section>
+const menu:Record<string,string>={getLoginActivityLog:'ประวัติเข้าระบบ',pin:'เปลี่ยน PIN',people49:'บุคลากร',listExecutiveUsersForPinReset:'รีเซ็ต PIN',getApplicationSettings:'ค่าเริ่มต้นการรับหนังสือ',getLoginAdmin:'หน้าเข้าสู่ระบบ',getWmkWorkLinks:'ลิงก์งาน',getBackupHistory:'สำรองข้อมูล',getSystemHealth499:'สถานะระบบ',checkDuplicateRegistry:'ตรวจรายการซ้ำ',runPdfIntegrityCheck:'ตรวจ PDF',getTelegramNotificationSettings:'ข้อความแจ้งเตือน',ai:'WMK AI',listUsersForAdmin:'สิทธิ์บัญชี'}
+const groups602=[
+ {label:'บัญชีของฉัน',glyph:'gear',items:['getLoginActivityLog','pin']},
+ {label:'บุคลากร',glyph:'people',items:['people49','listExecutiveUsersForPinReset','listUsersForAdmin']},
+ {label:'ระบบสารบรรณ',glyph:'file',items:['getApplicationSettings','getLoginAdmin','getWmkWorkLinks','getTelegramNotificationSettings','ai']},
+ {label:'ดูแลข้อมูล',glyph:'archive',items:['getBackupHistory','getSystemHealth499','checkDuplicateRegistry','runPdfIntegrityCheck']}
+]
+export function Settings({back,...props}:Props&{back:()=>void}){
+ const [tab,show]=useState(''),[query,search]=useState(''),[group,select]=useState('')
+ const r=role(props.user.role)
+ const allowed=(k:string)=>k==='getLoginActivityLog'||(k==='pin'?['รองผู้อำนวยการ','ผู้อำนวยการ'].includes(r):r==='ธุรการ')
+ const groups=groups602.filter(g=>g.items.some(allowed))
+ const list=groups.filter(g=>!group||group===g.label).flatMap(g=>g.items.filter(allowed).filter(k=>(menu[k]+g.label).toLowerCase().includes(query.trim().toLowerCase())).map(k=>({...g,k})))
+ function category(label:string){select(label);show('');search('');window.scrollTo(0,0)}
+ return <div className="config602">
+ <header><button onClick={back}>{icon('prev')} WMK Saraban</button><input type="search" aria-label="ค้นหาการตั้งค่า" placeholder="ค้นหาการตั้งค่า" value={query} onChange={e=>{search(e.target.value);show('');select('')}}/><strong>{props.user.name}</strong></header>
+ <aside><nav aria-label="หมวดการตั้งค่า"><button aria-pressed={!group} onClick={()=>category('')}>{icon('grid')}ทั้งหมด</button>{groups.map(g=><button key={g.label} aria-pressed={group===g.label} onClick={()=>category(g.label)}>{icon(g.glyph)}{g.label}</button>)}</nav></aside>
+ <main><div><h1>ตั้งค่า</h1><p>{props.user.roleLabel||r} · โรงเรียนวัดแม่กะ</p>
+ <section className="panel stack602">{!tab?<><h2>{group||'เลือกสิ่งที่ต้องการตั้งค่า'}</h2>
+ <div className="options602">{list.map(({k,label,glyph})=><button key={k} onClick={()=>{show(k);window.scrollTo(0,0)}}>{icon(glyph)}<span>{menu[k]}<small>{label}</small></span>{icon('next')}</button>)}</div>
+ {!list.length&&<p>ไม่พบเมนูที่ค้นหา</p>}<button onClick={back}>{icon('prev')} กลับหน้าหลัก</button></>:
+ <><button onClick={()=>show('')}>{icon('prev')} กลับไปเลือกเมนู</button><h2>{menu[tab]}</h2>
+ {tab==='getSystemHealth499'&&<Operations rpc={props.rpc} admin/>}
+ {tab==='ai'?<Policy call={props.rpc}/>:<Section key={tab} {...props} tab={tab}/>}</>}</section></div></main></div>
 }
-function Section({tab,rpc,db,user,refresh}:Props&{tab:string}){
- const [data,set]=useState<unknown>(),[person,edit]=useState<Obj>(),[note,say]=useState(''),{busy,run,error}=useTask()
- const d=obj(data),links=rows(data),rules=db.rules
+
+export function Receive602({rpc,notify,back}:{rpc:Rpc;notify:(s:string)=>void;back:()=>void}){
+ const [last,setLast]=useState(''),[year,setYear]=useState(''),[old,remember]=useState<Obj>(),[done,saved]=useState('')
+ const {run,busy,error}=useTask()
  async function load(){
-  if(tab==='pin'||tab==='rules'){set({});return}
-  set(await rpc(tab as Method,...(tab==='getLoginActivityLog'?[{}]:[])))
+  const v=obj(await rpc('getApplicationSettings',true,'wmk491'))
+  const [next,y]=str(v.nextReceive601).split('/')
+  if(!next||!y||!v.receive602)throw Error('กรุณาอัปเดต Apps Script เป็น 6.0.2')
+  remember(obj(v.receive602));setLast(String(Number(next)-1));setYear(y)
+ }
+ useEffect(()=>{void run(load)},[rpc])
+ return <form className="panel receive602" onSubmit={e=>{e.preventDefault();if(!old||!confirm('ให้หนังสือฉบับถัดไปใช้เลข '+(Number(last)+1)+'/'+year+' หรือไม่'))return
+ void run(async()=>{saved('');const res=obj(await rpc('saveReceiveSettings',{lastNumber:last,year,expectedYear:old.year,expectedLast:old.lastNumber}))
+ if(res.success!==true)throw Error('บันทึกไม่สำเร็จ')
+ remember(obj(res.receive));const msg='บันทึกแล้ว · เลขรับถัดไป '+str(obj(res.receive).nextNumber);saved(msg);notify(msg)})}}>
+ <h2>ปรับเลขรับและปีทะเบียน</h2><p>กรอกเลขล่าสุดที่ใช้แล้ว หากต้องการเริ่มที่ 1 ให้กรอก 0</p>
+ <fieldset disabled={!old||busy}><div className="grid"><label>เลขรับล่าสุด<input type="number" inputMode="numeric" required min="0" max="999999999" value={last} onChange={e=>{setLast(e.target.value);saved('')}}/></label>
+ <label>ปี พ.ศ.<input type="number" inputMode="numeric" required min="2500" max="3000" value={year} onChange={e=>{setYear(e.target.value);saved('')}}/></label></div>
+ <p className="help601">เลขรับถัดไป <strong>{last&&year?String(Number(last)+1)+'/'+year:'—'}</strong></p>
+ <div className="actions"><button type="button" onClick={back}>กลับหน้าหลัก</button><button className="primary">บันทึกเลขรับ</button></div></fieldset>
+ <p role="status">{busy?'กำลังดำเนินการ…':done}</p>{error&&<p role="alert">{error} <button type="button" onClick={()=>run(load)}>โหลดใหม่</button></p>}</form>
+}
+function Section({tab,rpc,user}:Props&{tab:string}){
+ const [data,set]=useState<unknown>(),[person,edit]=useState<Obj>(),[note,say]=useState(''),{busy,run,error}=useTask()
+ const d=obj(data),links=rows(data)
+ async function load(){
+  if(tab==='pin'){set({});return}
+  set(await rpc(tab as Method,...(tab==='getLoginActivityLog'?[{}]:tab==='getApplicationSettings'?[true,'wmk491']:[])))
  }
  useEffect(()=>{void run(load)},[tab])
  function action(method:Method,...args:unknown[]){
@@ -31,20 +72,19 @@ function Section({tab,rpc,db,user,refresh}:Props&{tab:string}){
    void run(async()=>{
     say('');const p:Obj={}
     for(const [k,v] of fd){if(typeof v==='string')p[k]=v;else if(v.size)p[k]=await fileData(v)}
-    await save(p);if(tab==='pin')form.reset();edit(undefined);say('บันทึกแล้ว');if(tab==='rules')await refresh();await load()
+    await save(p);if(tab==='pin')form.reset();edit(undefined);say('บันทึกแล้ว');await load()
    })}}><fieldset disabled={busy}>{fields}<button className="primary">{title}</button>{error&&person&&<p role="alert">{error}</p>}</fieldset></form>
  }
  function fields(items:Record<string,string>,defaults:Obj={},type='text'){
   return <div className="grid">{Object.entries(items).map(([k,label])=><label key={k}>{label}<input type={type} name={k} defaultValue={str(defaults[k])}/></label>)}</div>
  }
  function checks(items:Record<string,string>,o:Obj){return Object.entries(items).map(([key,l])=><label key={key}><input type="checkbox" name={key} value="yes" defaultChecked={!!o[key]}/>{l}</label>)}
- const tg=obj(d.settings),defaults=obj(d.defaults),receive=obj(obj(d.admin).receive)
+ const tg=obj(d.settings),defaults=obj(d.defaults)
  const toggles={enabled:'เปิดใช้งาน',documentEnabled:'แจ้งเอกสาร',includeSender:'แสดงผู้ส่ง',includeActor:'แสดงผู้ดำเนินการ',includeResponsible:'แสดงผู้รับผิดชอบ',includeLink:'แนบลิงก์'}
  const dup=[d.duplicateRecv,d.duplicateRef].flatMap(a=>Array.isArray(a)?a.flatMap(v=>rows(v)):[])
  return <div><p role="status">{busy?'กำลังดำเนินการ…':note}</p>{error&&<p role="alert">{error} <button onClick={()=>run(load)}>โหลดใหม่</button></p>}
  {data!==undefined&&<fieldset disabled={busy}>
  {tab==='pin'&&form(['รหัสเดิม','รหัสใหม่','ยืนยันรหัสใหม่'].map((t,i)=><label key={t}>{t}<input name={'p'+i} required type="password" autoComplete="off" inputMode="numeric" pattern="[0-9]{4}" maxLength={4}/></label>),p=>rpc('changeExecutivePin',p.p0,p.p1,p.p2),'เปลี่ยน PIN')}
- {tab==='listMySessions'&&rows(d.sessions).map(s=><div className="line" key={str(s.sessionId)}>{str(s.device)} · {str(s.browser)} · {str(s.lastActiveAt)} {s.isCurrent?'เครื่องนี้':<button onClick={()=>action('revokeMySession',s.sessionId)}>ออกจากระบบเครื่องนี้</button>}</div>)}
  {tab==='getLoginActivityLog'&&rows(d.logs).map((s,i)=><p className="line" key={i}>{str(s.timestamp)} · {str(s.username)} · {str(s.status)} · {str(s.device)} {str(s.browser)}</p>)}
  {tab==='listExecutiveUsersForPinReset'&&rows(d.executives).map(p=><div className="line" key={str(p.userId)}>{str(p.name)} · {str(p.role)}<button disabled={!p.pinConfigured} onClick={()=>action('adminResetExecutivePin',p.userId)}>รีเซ็ต PIN</button></div>)}
  {tab==='listUsersForAdmin'&&rows(d.users).map(p=><div className="line" key={str(p.userId)}>{str(p.name)} · {str(p.role)}<button disabled={user.userId===p.userId} onClick={()=>action('setUserAccess410',{userId:p.userId,role:p.role,updatedAt:p.updatedAt,active:!p.active})}>{p.active?'ปิดบัญชี':'เปิดบัญชี'}</button></div>)}
@@ -55,9 +95,7 @@ function Section({tab,rpc,db,user,refresh}:Props&{tab:string}){
  <label>ลายเซ็น PNG / JPEG ไม่เกิน 1 MB<input name="image" type="file" accept="image/png,image/jpeg"/></label>
  {checks({active:'เปิดใช้งาน',clear:'ลบลายเซ็นเดิม'},person)}</>,p=>{const f=obj(p.image);return rpc('savePerson49',{...p,userId:person.userId||'',updated:person.updated||'',image:f.base64?'data:'+str(f.mimeType)+';base64,'+str(f.base64):'',active:p.active==='yes',clear:p.clear==='yes'})})}</Sheet>}</>}
  {tab==='getApplicationSettings'&&<>{form(<>{fields({fromSender:'ผู้ส่งเริ่มต้น'},defaults)}<label>เส้นทาง<select name="operationMode" defaultValue={str(defaults.operationMode)}><option value="normal">ปกติ</option><option value="acting">รักษาการ</option><option value="director">ส่งตรง ผอ.</option></select></label></>,p=>rpc('saveImportDefaults',p))}
- {form(fields({lastNumber:'เลขรับล่าสุด',year:'ปี พ.ศ.'},receive,'number'),p=>rpc('saveReceiveSettings',p),'ปรับเลขรับ')}</>}
- {tab==='rules'&&form(<>{fields({warn:'เตือนเมื่อครบ (วัน)',high:'เฝ้าระวัง (วัน)',late:'ล่าช้า (วัน)',soon:'ใกล้กำหนด (วัน)',unit:'ราคาต่อแผ่น',copies:'จำนวนชุด',hour:'ชั่วโมง',stamp:'ชื่อตรารับ'},rules)}
- <label>สีหมึก<select name="ink" defaultValue={str(rules.ink)}><option value="#1254c0">น้ำเงิน</option><option value="#193969">กรมท่า</option><option value="#20242c">ดำ</option></select></label>{checks({border:'กรอบตรารับ'},rules)}</>,p=>rpc('saveRules49',{...p,version:rules.version,border:p.border==='yes'}))}
+ </>}
  {tab==='getLoginAdmin'&&form(<>{fields({SCHOOL_NAME:'โรงเรียน',SYSTEM_NAME:'ระบบ',WELCOME_TEXT:'คำต้อนรับ',ANNOUNCEMENT:'ประกาศ',SUPPORT_CONTACT:'ติดต่อ'},d)}
  {checks({VIDEO_ENABLED:'แสดงวิดีโอ',VIDEO_LOOP:'เล่นซ้ำ',VIDEO_MUTED:'ปิดเสียง',SHOW_CLOCK:'แสดงนาฬิกา',SHOW_SYSTEM_STATUS:'แสดงสถานะระบบ',SHOW_ANNOUNCEMENT:'แสดงประกาศ'},d)}
  {Object.entries({LOGO:'โลโก้',VIDEO:'วิดีโอ',POSTER:'ภาพสำรอง',FAVICON:'ไอคอน'}).map(([k,l])=><div key={k}><label>{l}<input name={'LOGIN_'+k+'_FILE_ID'} type="file" accept={k==='VIDEO'?'video/*':'image/*'}/></label>{checks({['remove_LOGIN_'+k+'_FILE_ID']:'นำ'+l+'เดิมออก'}, {})}</div>)}</>,p=>rpc('saveLoginAdmin',p))}

@@ -52,7 +52,7 @@ export function Center({rpc,docId,initial}:Props){
    lock(true);say('กำลังดำเนินการ…')
    try{
     if(kind==='save'){
-     setPub(await rpc<Public>('savePublicAnnouncementSettingsV5',{enabled:pub.enabled,executiveEnabled:pub.executiveEnabled,chatId:pub.chatId,botToken:token}))
+     setPub(await rpc<Public>('savePublicAnnouncementSettingsV5',{enabled:pub.enabled,executiveEnabled:false,chatId:pub.chatId,botToken:token}))
      mark(false);setToken('');say('บันทึกการตั้งค่าแล้ว')
     }else if(kind==='send'){
       await rpc('sendPublicAnnouncementV5',{message:body});write('');say('ส่งประชาสัมพันธ์แล้ว')
@@ -63,22 +63,19 @@ export function Center({rpc,docId,initial}:Props){
    }catch(e){say((e as Error).message)}finally{lock(false)}
  }
  return <section className="tg500"><h2>การแจ้งเตือน Telegram</h2>
- <nav>{(['teachers','public','reminder'] as Tab[]).filter(t=>t!=='reminder'||docId).map(t=><button key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{select(t);if(pub)say('')}}>{t==='public'?'ผู้บริหารและประชาสัมพันธ์':t==='teachers'?'รายชื่อครู ('+teachers.length+')':'เตือนผู้รับ'}</button>)}</nav>
+ <nav>{(['teachers','public','reminder'] as Tab[]).filter(t=>t!=='reminder'||docId).map(t=><button key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{select(t);if(pub)say('')}}>{t==='public'?'ประชาสัมพันธ์และเวียนครู':t==='teachers'?'รายชื่อครู ('+teachers.length+')':'เตือนผู้รับ'}</button>)}</nav>
  {!pub&&status!=='กำลังโหลด…'&&<button onClick={()=>refresh(v=>v+1)}>โหลดอีกครั้ง</button>}
  {pub&&<><div hidden={tab!=='teachers'}>
  <p>รายชื่อจากชีต Users ครูที่ใช้ Chat ID เดียวกันจะได้รับภาพและ PDF เพียงชุดเดียวต่อกลุ่ม สมาชิกทุกคนในกลุ่มจะเห็นไฟล์ เว้น Bot Token ว่างเพื่อใช้ค่าเดิม</p>
  <input type="search" placeholder="ค้นหาชื่อครู" aria-label="ค้นหาชื่อครู" value={query} onChange={e=>search(e.target.value)}/>
  {teachers.length===0&&<p>ยังไม่มีบัญชีครูที่เปิดใช้งาน</p>}
  {teachers.map(t=><div key={t.userId} hidden={!t.name.includes(query.trim())}><Row teacher={t} rpc={rpc}/></div>)}</div>
- <fieldset hidden={tab!=='public'} disabled={busy}><p>ผอ. รอง ผอ. และงานประชาสัมพันธ์ใช้บอทและกลุ่มเดียวกัน เว้น Bot Token ว่างเพื่อใช้ค่าเดิม</p>
+ <fieldset hidden={tab!=='public'} disabled={busy}><p>กลุ่มสำหรับประกาศและเวียนคณะครู</p>
  <div className="fields500"><label>Bot Token<input type="password" autoComplete="new-password" value={token} onChange={e=>{mark(true);setToken(e.target.value)}} placeholder={pub.tokenConfigured?'•••• ใช้โทเคนเดิม':'กรอกโทเคน'}/></label>
  <label>Chat ID กลุ่ม<input value={pub.chatId} onChange={e=>{mark(true);setPub({...pub,chatId:e.target.value})}}/></label>
  <button onClick={()=>run('save')}>บันทึก</button></div>
  <label><input type="checkbox" checked={pub.enabled} onChange={e=>{mark(true);setPub({...pub,enabled:e.target.checked})}}/> ส่งประกาศ ประชาสัมพันธ์ครู และเวียนคณะครูเข้ากลุ่มรองฯ (หนังสือแนบภาพและ PDF)</label>
- {typeof pub.executiveEnabled==='boolean'?
-  <label><input type="checkbox" checked={pub.executiveEnabled} onChange={e=>{mark(true);setPub({...pub,executiveEnabled:e.target.checked})}}/> แจ้งเมื่อหนังสือเข้าคิว ผอ. หรือรอง ผอ.</label>:
-  <p role="status">อัปเดต Apps Script เพื่อเปิดการแจ้งเตือนผู้บริหาร</p>}
- <p>ทุกคนในกลุ่มจะเห็นเลขรับ สถานะ และลิงก์เปิดหนังสือเมื่อเปิดแจ้งเตือนผู้บริหาร</p>
+ <p>การเปลี่ยนคิวงานจะไม่ส่ง Telegram ถึงผู้บริหาร</p>
  <label>ข้อความประชาสัมพันธ์<textarea rows={5} maxLength={3900} value={body} onChange={e=>write(e.target.value)}/></label>
  <button className="primary500" disabled={!pub.enabled||dirty||!pub.configured||!body.trim()} onClick={()=>run('send')}>ส่งประชาสัมพันธ์</button></fieldset>
  {tab==='reminder'&&<><p>ส่งเตือนเฉพาะครูที่มีชื่อเป็นผู้รับและยังไม่ได้รับทราบหนังสือฉบับนี้</p><button disabled={busy} onClick={()=>run('remind')}>ส่งเตือนอีกครั้ง</button></>}</>}

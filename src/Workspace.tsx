@@ -4,21 +4,21 @@ import type {Doc,Dashboard,Obj,DispatchCommand,StampCommand} from './types'
 import {Sheet,useTask} from './Common'
 import {icon} from './Desk'
 import {acknowledge,preview601,warmPdf,parse,type Pdf,type View} from './pdf'
-import {acquire,release,clear,response,recordPages} from './PdfCache'
+import {acquire,release,clear,response,recordPages,mayWarm602,prefetch602} from './PdfCache'
 import {PageView,Layer} from './Pages'
 import {makeStamp,compose,type Box,type Ink} from './Stamp'
 import {Assistant,Spark} from './Assistant'
 import {Details} from './Details'
 
-type Props={working:boolean;perform:()=>void;doc:Doc;rpc:Rpc;db:Dashboard;close:()=>void;move:(delta:number)=>void;saved:(msg:string,next:boolean)=>Promise<void>}
-export function Workspace({working,perform,doc,rpc,db,close,move,saved}:Props){
+type Props={adjacent?:Doc;notice:string;working:boolean;perform:()=>void;doc:Doc;rpc:Rpc;db:Dashboard;close:()=>void;move:(delta:number)=>void;saved:(msg:string,next:boolean)=>Promise<void>}
+export function Workspace({adjacent,notice,working,perform,doc,rpc,db,close,move,saved}:Props){
  const [pdf,show]=useState<Pdf>(),[n,page]=useState(1),[v,view]=useState<View>(),[scale,zoom]=useState(1),[rotation,rotate]=useState(0)
  const [file,set]=useState<Obj>({}),[people,list]=useState<Obj[]>([]),[sig,image]=useState<HTMLImageElement>(),[admin,force]=useState(false)
  const [panel,tab]=useState(''),[note,write]=useState(''),[department,dept]=useState(''),[choices,mark]=useState<string[]>([]),[ink,draw]=useState<Ink>({}),[pen,toggle]=useState(false),[color,tint]=useState('#1254c0'),[width,weight]=useState(3)
  const [type,route]=useState('บางคน'),[priority,level]=useState('ปกติ'),[ids,pick]=useState<string[]>([]),[review,confirm]=useState(false),[ai,ask]=useState(false)
  const [positions,place]=useState<Box[]>([{x:.57,y:.07,page:1,size:160},{x:.05,y:.44,page:1,size:194},{x:.05,y:.74,page:1,size:270}])
  const {busy,error,warn,run}=useTask(),live=useRef(true),opened=useRef(false),start=useRef([0,0,0,0])
- const stampPage=useRef(0)
+ const stampPage=useRef(0),started602=useRef(0),received602=useRef(0)
  const {docId}=doc,permissions=obj(file.permissions),current=obj(file.document),source=str(obj(file.file).base64),expectedFileId=str(current.currentFileId)
  const canStamp=working&&permissions.canStamp===true,dispatch=working&&permissions.canDispatch===true,acting=str(permissions.actingRole)||db.user.role,clerk=role(acting)==='ธุรการ',director=acting==='ผู้อำนวยการ',me=db.user
  const finish=type==='ยุติเรื่อง',editing=panel==='edit',hasInk=Object.values(ink).some(a=>a.length)
@@ -26,16 +26,22 @@ export function Workspace({working,perform,doc,rpc,db,close,move,saved}:Props){
  const change=(i:number,p:Box)=>place(old=>old.map((b,j)=>i===j?p:b))
  useEffect(()=>{
   let active=true,parsed:Pdf|undefined
-  live.current=true
+  live.current=true;started602.current=performance.now()
   void warmPdf().catch(()=>{})
   void response(rpc,doc,db.revision,me.userId,admin,working).then(async r=>{
    if(!active)return
    const data=obj(r),d=obj(data.document),content=str(obj(data.file).base64)
    if(d.docId!==docId||!content||!str(d.currentFileId))throw Error('ข้อมูลเอกสารไม่สมบูรณ์')
-   set(data)
+   received602.current=performance.now();set(data)
    if(working)tab(obj(data.permissions).canDispatch||obj(data.permissions).canStamp?'edit':me.role==='ครู'?'':'info')
-   const signature=str(data.signatureDataUrl)
-   if(/^data:image\//.test(signature)){const im=new Image();im.onload=()=>{if(active)image(im)};im.src=signature}
+   if(working&&obj(data.permissions).canStamp&&(!admin||obj(data.permissions).actingRole===me.role)){
+    void rpc('getMySignaturePreview').then(value=>{
+     if(!active)return
+     const src=str(obj(value).dataUrl)
+     if(!src.startsWith('data:image/'))throw Error('ยังไม่ได้ตั้งค่าลายเซ็น')
+     const im=new Image();im.onload=()=>{if(active)image(im)};im.onerror=()=>{if(active)warn('อ่านลายเซ็นไม่ได้')};im.src=src
+    }).catch(e=>{if(active)warn(errorText(e))})
+   }
    if(working&&obj(data.permissions).canDispatch)void rpc('getTelegramDispatchStampPage',docId).then(r=>{if(active)stampPage.current=Number(obj(r).page)||0}).catch(()=>{})
    if(working&&obj(data.permissions).canDispatch)void rpc('listActiveUsers').then(users=>{if(active)list(rows(users))}).catch(e=>warn(errorText(e)))
    const key=JSON.stringify([me.userId,docId,d.currentFileId,d.acknowledgementVersion])
@@ -44,11 +50,17 @@ export function Workspace({working,perform,doc,rpc,db,close,move,saved}:Props){
    parsed=result;show(result)
   }).catch(e=>{if(active)warn(errorText(e))})
   return()=>{active=false;live.current=false;release(parsed)}
- },[docId,admin,rpc])
+ },[docId,admin,rpc,working])
+ useEffect(()=>{
+  if(!v||working||!adjacent||!mayWarm602())return
+  const timer=window.setTimeout(()=>{if(mayWarm602())void prefetch602(rpc,adjacent,db.revision,me.userId)},650)
+  return()=>clearTimeout(timer)
+ },[!!v,adjacent?.docId,working,rpc,db.revision,me.userId])
  function ready(next:View){
   view(next)
   if(opened.current)return
   opened.current=true
+  console.info('WMK PDF 6.0.2',{waitMs:Math.round(received602.current-started602.current),renderMs:Math.round(performance.now()-received602.current),totalMs:Math.round(performance.now()-started602.current)})
   if(pdf&&me.role==='ธุรการ')recordPages(rpc,doc,pdf.numPages)
   void rpc('markDocumentOpenedFast',docId,expectedFileId).catch(e=>warn(errorText(e)))
   void rpc('recordRecentDocument',docId).catch(()=>{})
@@ -103,7 +115,9 @@ export function Workspace({working,perform,doc,rpc,db,close,move,saved}:Props){
  }
  const limit=(s:number)=>zoom(Math.max(.6,Math.min(4,s)))
  return <Sheet title={doc.recvNo+' · '+doc.subject} kind="workspace" locked={busy} close={()=>{if(dirty())close()}}>
- <div className="toolbar">
+ {busy&&<div role="status" className="saving602"><progress/> กำลังบันทึก กรุณารอสักครู่…</div>}
+ {!busy&&notice&&<div role="status" className="saved602">{notice}</div>}
+ <div className="toolbar" inert={busy}>
  {!working&&(permissions.canStamp===true||permissions.canDispatch===true||db.inbox.some(d=>d.docId===docId))&&<button className="primary" onClick={perform}>{permissions.canDispatch?'จ่ายเรื่อง':permissions.canStamp?'ประทับตรา':'ดำเนินการ'}</button>}
  <strong className="mode601">{working?'ทำงาน':'อ่านอย่างเดียว'}</strong>
  <button aria-label="หน้าก่อน" disabled={n<=1} onClick={()=>jump(n-1)}>{icon('prev')}</button>
@@ -120,7 +134,7 @@ export function Workspace({working,perform,doc,rpc,db,close,move,saved}:Props){
  {!working&&<><button onClick={()=>move(-1)}>ฉบับก่อน</button><button onClick={()=>move(1)}>ฉบับถัดไป</button></>}
  </div>
  {error&&<p role="alert">{error}</p>}
- <div className="workbody"><div className="scrollpdf" onTouchStart={e=>{const [a,b]=Array.from(e.touches);start.current=[a.clientX,a.clientY,b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0,scale]}} onTouchMove={e=>{const [a,b]=Array.from(e.touches);if(b&&start.current[2]&&!pen)limit(start.current[3]*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/start.current[2])}} onTouchEnd={e=>{const [x,y,d]=start.current,t=e.changedTouches[0];if(!working&&!d&&scale<=1&&Math.abs(x-t.clientX)>100&&Math.abs(y-t.clientY)<55)move(x>t.clientX?1:-1)}}>
+ <div className="workbody"><div className="scrollpdf" onTouchStart={e=>{const [a,b]=Array.from(e.touches);start.current=[a.clientX,a.clientY,b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0,scale]}} onTouchMove={e=>{const [a,b]=Array.from(e.touches);if(b&&start.current[2]&&!pen)limit(start.current[3]*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/start.current[2])}} onTouchEnd={e=>{const [x,y,d]=start.current,t=e.changedTouches[0];if(!busy&&!working&&!d&&scale<=1&&Math.abs(x-t.clientX)>100&&Math.abs(y-t.clientY)<55)move(x>t.clientX?1:-1)}}>
  {!pdf?<p role="status">{error?'ไม่สามารถเปิดไฟล์ได้':'กำลังโหลด PDF…'}</p>:<div className="paper" style={{width:'min('+scale*100+'%, '+scale*860+'px)'}}>
  <PageView key={n+'-'+rotation} n={n} pdf={pdf} turn={rotation} ready={ready} fail={warn}/>
  {editing&&v&&<Layer v={v} stamps={visible} move={(i,p)=>change(positions.indexOf(visible[i].pos),p)} lines={ink[n]||[]} change={a=>draw({...ink,[n]:a})} pen={pen} color={color} width={width}/>}</div>}
@@ -141,9 +155,9 @@ export function Workspace({working,perform,doc,rpc,db,close,move,saved}:Props){
  <button onClick={()=>run(async()=>{await rpc('saveDirectorInkLayer',{docId,pages:ink});warn('เก็บลายมือแล้ว')})}>เก็บลายมือ</button>
  <button onClick={()=>run(async()=>{const pages=obj(obj(await rpc('getDirectorInkLayer',docId)).pages);if(window.confirm('ใช้ลายมือเดิมแทนเส้นที่กำลังวาด'))draw(pages as Ink)})}>เรียกลายมือเดิม</button></>}
  </>}
- {stamps.map(s=>{const i=positions.indexOf(s.pos);return <label key={i}>{['ตรารับ','บันทึกเสนอ','กล่องทราบ'][i]} · หน้า {s.pos.page}<input type="range" min="90" max="540" value={s.pos.size} onChange={e=>change(i,{...s.pos,size:+e.target.value})}/>{s.pos.page!==n&&<button onClick={()=>change(i,{...s.pos,page:n})}>ย้ายมาหน้านี้</button>}</label>})}
+ {stamps.map(s=>{const i=positions.indexOf(s.pos);return <label key={i}>{['ตรารับ','บันทึกเสนอ','กล่องทราบ'][i]} · ปรับขนาดกรอบ <output>{Math.round(100*s.pos.size/[160,194,270][i])}%</output> · หน้า {s.pos.page}<input type="range" min="90" max="540" value={s.pos.size} onChange={e=>change(i,{...s.pos,size:+e.target.value})}/>{s.pos.page!==n&&<button onClick={()=>change(i,{...s.pos,page:n})}>ย้ายมาหน้านี้</button>}</label>})}
  {!!stamps.length&&<p>ลากตราบนหน้ากระดาษ หรือใช้ปุ่มลูกศรเพื่อปรับตำแหน่ง</p>}
- <button className="primary wide" disabled={dispatch&&!finish&&!targets.length||!v} onClick={()=>confirm(true)}>ตรวจสอบก่อนบันทึก</button></fieldset>}
+ <button className="primary wide" disabled={dispatch&&!finish&&!targets.length||!v||canStamp&&!admin&&!sig} onClick={()=>confirm(true)}>{canStamp&&!admin&&!sig?'กำลังรอลายเซ็น…':'ตรวจสอบก่อนบันทึก'}</button></fieldset>}
  </section>}</div>
  {review&&<Sheet title="ตรวจสอบก่อนบันทึก" locked={busy} close={()=>confirm(false)}><div className="pad"><b>{doc.recvNo} · {doc.subject}</b><p>{dispatch?type+' · '+targets.length+' คน · '+priority:admin?'แก้ไขโดยไม่ส่งต่อ':'ประทับตราและส่งต่อ'}</p>
  {targets.map(p=><p key={str(p.userId)}>{str(p.name)}</p>)}{stamps.map((s,i)=><p key={i}>{s.slots?'กล่องทราบ':'ตรา'} หน้า {s.pos.page}</p>)}
