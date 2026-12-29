@@ -21,10 +21,9 @@ export function Details({readOnly=false,rpc,doc,db,saved,source,expectedFileId,a
  {!readOnly&&clerk&&<details><summary>แก้ไขข้อมูล</summary>
  <button onClick={admin}>เปิดโหมดแก้ตราโดยไม่เปลี่ยนคิว</button>
  <form onSubmit={e=>{e.preventDefault();const fields=Object.fromEntries(new FormData(e.currentTarget));void run(async()=>{await rpc('updateSystemAdminDocumentMetadata',{...fields,docId,expectedAt:doc.updatedAt});await saved('แก้ไขแล้ว',false)})}}>
- <label>เรื่อง<input required name="subject" defaultValue={doc.subject}/></label><label>จาก<input required name="fromSender" defaultValue={doc.fromSender}/></label><label>ประเภท<input required name="documentType" defaultValue={doc.documentType}/></label><button>บันทึกข้อมูล</button></form>
+ <label>เรื่อง<input required name="subject" defaultValue={doc.subject}/></label><label>จาก<input required name="fromSender" defaultValue={doc.fromSender}/></label><button>บันทึกข้อมูล</button></form>
  <button onClick={()=>run(async()=>{const next=prompt('เลขที่หนังสือ',doc.referenceNo);if(next!==null){await rpc('saveReference450',docId,doc.referenceNo||'',next);await saved('บันทึกเลขที่แล้ว',false)}})}>แก้เลขที่หนังสือ</button>
  <label>ต่อท้าย PDF<input type="file" multiple accept="application/pdf" onChange={e=>{const files=Array.from(e.target.files||[]);void run(()=>merge(files))}}/></label></details>}
- {!readOnly&&r!=='ครู'&&<form onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget).get('due');void run(async()=>{await rpc('changeDue49',docId,doc.due49||'',d);await saved('บันทึกกำหนดแล้ว',false)})}}><label>กำหนดส่ง<input type="date" name="due" defaultValue={doc.due49}/></label><button>บันทึกกำหนดส่ง</button></form>}
  <h3>ผู้รับ {recipients.length} คน</h3>
  {recipients.map(p=><p key={str(p.userId)}>{str(p.name)} · {p.acknowledgedAt?'รับทราบแล้ว':p.openedAt?'เปิดแล้ว':'ยังไม่เปิด'}</p>)}
  {!readOnly&&r!=='ครู'&&!!recipients.length&&<><button onClick={()=>run(async()=>list(rows(await rpc('listActiveUsers'))))}>แก้ไขผู้รับ</button>

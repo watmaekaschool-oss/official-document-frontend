@@ -7,13 +7,15 @@ import {Assistant,Spark} from './Assistant'
 import {acknowledge,parse,zip} from './pdf'
 import {icon} from './Desk'
 type Props={rpc:Rpc;refresh:()=>Promise<void>}
-export function Register({list,page,open,perform,canManage,rpc,refresh,filter,reset}:Props&{list:Doc[];page:string;perform:(id:string)=>void;canManage:boolean;open:(id:string)=>void;filter:string;reset:()=>void}){
+export function Register({list,warm,page,open,perform,canManage,rpc,refresh,filter,reset}:Props&{list:Doc[];warm?:(d:Doc)=>void;page:string;perform:(id:string)=>void;canManage:boolean;open:(id:string)=>void;filter:string;reset:()=>void}){
+ const wait=useRef(0)
+ useEffect(()=>()=>window.clearTimeout(wait.current),[])
  const [q,query]=useState(''),[sort,order]=useState('ล่าสุด'),[status,by]=useState(''),[day,date]=useState(''),[index,turn]=useState(1)
  const [fav,star]=useState<string[]>([]),[recent,history]=useState<string[]>([]),[checked,check]=useState<string[]>([]),[note,say]=useState('')
  const {busy,error,run,warn}=useTask(),live=useRef(true)
  useEffect(()=>{live.current=true;void rpc('getUserDocumentPrefs').then(v=>{if(live.current){star(strings(obj(v).favorites));history(rows(obj(v).recent).map(d=>str(d.docId)))}}).catch(e=>warn(errorText(e)));return()=>{live.current=false}},[rpc,warn])
  const bulk=page==='bulk',selectable=bulk||page==='inbox'
- const data=list.filter(d=>(page!=='fav'||fav.includes(d.docId))&&(page!=='recent'||recent.includes(d.docId))&&(!status||status===stage(d))&&(!day||dateKey(d.createdAt)===day)&&[d.recvNo,d.referenceNo,d.subject,d.fromSender,d.documentType,d.status].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
+ const data=list.filter(d=>(page!=='fav'||fav.includes(d.docId))&&(page!=='recent'||recent.includes(d.docId))&&(!status||status===stage(d))&&(!day||dateKey(d.createdAt)===day)&&[d.recvNo,d.referenceNo,d.subject,d.fromSender,d.status].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
  .sort((a,b)=>page==='recent'?recent.indexOf(a.docId)-recent.indexOf(b.docId):sort==='เลขรับ'?a.recvNo.localeCompare(b.recvNo,'th',{numeric:true}):str(b.createdAt).localeCompare(str(a.createdAt))*(sort==='ล่าสุด'?1:-1))
  const max=Math.max(1,Math.ceil(data.length/15)),n=Math.min(max,index)
  const visible=data.slice(15*(n-1),15*n),picked=data.filter(d=>checked.includes(d.docId))
@@ -50,9 +52,9 @@ export function Register({list,page,open,perform,canManage,rpc,refresh,filter,re
  {page==='inbox'&&<button disabled={busy||!data.length} className="primary" onClick={()=>sign(picked.length?picked:data)}>รับทราบ{picked.length?'ที่เลือก':'ทั้งหมด'} ({picked.length||data.length})</button>}</div>
  <p role="status">{note}</p>{error&&<p role="alert">{error}</p>}
  {!data.length&&<div className="empty">{icon('inbox')}<h3>ไม่พบหนังสือในรายการนี้</h3></div>}
- {visible.map(d=><article className={'entry row601'+(selectable?' select601':'')} key={d.docId}>
+ {visible.map(d=><article onPointerEnter={e=>{if(!busy&&e.pointerType==='mouse'){clearTimeout(wait.current);wait.current=window.setTimeout(()=>warm?.(d),350)}}} onPointerLeave={()=>clearTimeout(wait.current)} onPointerDown={()=>clearTimeout(wait.current)} className={'entry row601'+(selectable?' select601':'')} key={d.docId}>
  {selectable&&<label><input type="checkbox" aria-label={'เลือก '+d.recvNo} checked={checked.includes(d.docId)} onChange={e=>check(e.target.checked?[...checked,d.docId]:checked.filter(k=>k!==d.docId))}/></label>}
- <button className="subject" onClick={()=>open(d.docId)}><span><b>{d.recvNo}</b> · {d.createdAt&&dateKey(d.createdAt)?new Date(d.createdAt).toLocaleDateString("th-TH",{dateStyle:"medium",timeZone:"Asia/Bangkok"}):"—"} {d.priority==='ด่วน'&&<em>ด่วน</em>}</span><strong>{d.subject}</strong><small>{d.fromSender} {d.referenceNo} {d.due49&&' · ครบกำหนด '+d.due49}</small></button>
+ <button className="subject" onClick={()=>open(d.docId)}><span><b>{d.recvNo}</b> · {d.createdAt&&dateKey(d.createdAt)?new Date(d.createdAt).toLocaleDateString("th-TH",{dateStyle:"medium",timeZone:"Asia/Bangkok"}):"—"} {d.priority==='ด่วน'&&<em>ด่วน</em>}</span><strong>{d.subject}</strong><small>{d.fromSender} {d.referenceNo}</small></button>
  <span className="tag">{d.status} {d.recipientCount? ' · '+d.ackCount+'/'+d.recipientCount:''}</span>
  <div className="rowButtons"><button onClick={()=>open(d.docId)}>{icon('file')} เปิดอ่าน</button>
  {bulk?<button className="primary" disabled={busy} onClick={()=>run(()=>batch([d]))}>{icon('down')} PDF</button>:page==='action'?<button className="primary" onClick={()=>perform(d.docId)}>{d.status.includes('จ่ายเรื่อง')?'จ่ายเรื่อง':'ประทับตรา'}</button>:page==='all'&&canManage?<button onClick={()=>perform(d.docId)}>จัดการ</button>:null}
@@ -61,8 +63,21 @@ export function Register({list,page,open,perform,canManage,rpc,refresh,filter,re
  </article>)}
  <div className="actions pager"><button disabled={n===1} onClick={()=>turn(n-1)}>ก่อนหน้า</button>{n} / {max}<button disabled={n===max} onClick={()=>turn(n+1)}>ถัดไป</button></div></section>
 }
-type Job={file:File;request49:string;fromSender:string;subject:string;referenceNo:string;documentType:string;status:'ready'|'pending'|'ok'|'failed';message:string}
-export function Upload({db,rpc,refresh}:Props&{db:Dashboard}){
+type Job={file:File;request49:string;fromSender:string;subject:string;referenceNo:string;status:'ready'|'pending'|'ok'|'failed';message:string}
+export function Upload({db,rpc,refresh,notify}:Props&{db:Dashboard;notify:(message:string)=>void}){
+ const picker=useRef<HTMLInputElement>(null)
+ const [drag,hover]=useState(false),[result,report]=useState(''),[progress,step]=useState('')
+ function add(input:FileList|null){
+  if(!input||!ready||busy)return
+  const seen=new Set(jobs.map(j=>[j.file.name,j.file.size,j.file.lastModified].join('/')))
+  const files=Array.from(input).filter(file=>{
+   const key=[file.name,file.size,file.lastModified].join('/')
+   if(!file.size||!file.name.toLowerCase().endsWith('.pdf')||seen.has(key))return false
+   seen.add(key);return true
+  })
+  report('');warn(files.length<input.length?'ข้ามไฟล์ซ้ำ ไฟล์ว่าง หรือไฟล์ที่ไม่ใช่ PDF':'')
+  set(old=>[...old,...files.map(file=>({file,request49:crypto.randomUUID(),fromSender:sender,subject:file.name.slice(0,-4),referenceNo:'',status:'ready' as const,message:''}))])
+ }
  const [next,number]=useState('')
  const [jobs,set]=useState<Job[]>([]),[mode,choose]=useState('normal'),[sender,change]=useState(''),[ai,ask]=useState<Job>(),[ready,init]=useState(false)
  const {run,busy,error,warn}=useTask(),live=useRef(true)
@@ -70,28 +85,40 @@ export function Upload({db,rpc,refresh}:Props&{db:Dashboard}){
  const patch=(j:Job,p:Partial<Job>)=>set(old=>old.map(row=>row.request49===j.request49?{...row,...p}:row))
  async function send(){
   if(!confirm('ยืนยันนำเข้าเฉพาะรายการที่ยังไม่สำเร็จ'))return
+  const total=jobs.filter(j=>j.status!=='ok').length
+  let success=0,failed=0
+  report('')
   for(const j of jobs){
    if(!live.current||!navigator.onLine)throw Error('หยุดนำเข้า กรุณาตรวจสอบรายการก่อนลองใหม่')
    if(j.status==='ok')continue
+   step('กำลังบันทึก '+(success+failed+1)+' / '+total+' · '+j.file.name)
    patch(j,{status:'pending',message:'กำลังส่ง…'})
    try{
-    const {file,request49,fromSender,subject,referenceNo,documentType}=j
+    const {file,request49,fromSender,subject,referenceNo}=j
     const pdfFile=await fileData(file)
     if(!live.current)return
-    const r=obj(await rpc('uploadNewDocument',{pdfFile:{...pdfFile,mimeType:'application/pdf'},request49,fromSender,subject,referenceNo,documentType,operationMode:mode,sourceNames:JSON.stringify([file.name])}))
+    const r=obj(await rpc('uploadNewDocument',{pdfFile:{...pdfFile,mimeType:'application/pdf'},request49,fromSender,subject,referenceNo,operationMode:mode,sourceNames:JSON.stringify([file.name])}))
     if(!r.success)throw Error('ตรวจสอบทะเบียนก่อนส่งซ้ำ')
-    number('');patch(j,{status:'ok',message:'บันทึกแล้ว '+str(r.recvNo)})
-   }catch(e){patch(j,{status:'failed',message:errorText(e)+' · ตรวจสอบทะเบียนก่อนลองใหม่'})}
+    success++;number('');patch(j,{status:'ok',message:'บันทึกแล้ว '+str(r.recvNo)})
+   }catch(e){failed++;patch(j,{status:'failed',message:errorText(e)+' · ตรวจสอบทะเบียนก่อนลองใหม่'})}
   }
+  const summary='บันทึกสำเร็จ '+success+' ฉบับ'+(failed?' · ไม่สำเร็จ '+failed+' ฉบับ ตรวจสอบรายการด้านล่าง':'')
+  report(summary);notify(summary);step('กำลังอัปเดตทะเบียน…')
   await refresh()
  }
- return <form className="panel" onSubmit={e=>{e.preventDefault();void run(send)}}><fieldset disabled={busy||!ready}>
+ return <form className="panel uploader602" onSubmit={e=>{e.preventDefault();void run(send)}}><fieldset disabled={busy||!ready}>
  <p className="help601">{next&&<strong>เลขรับถัดไป {next} · </strong>}ระบบออกเลขรับจริงเมื่อบันทึกสำเร็จ</p>
  <label>เส้นทางการเสนอ<select value={mode} disabled={jobs.some(j=>j.status!=='ready')} onChange={e=>choose(e.target.value)}><option value="normal">ปกติ</option><option value="acting">รองผู้อำนวยการรักษาการ</option><option value="director">เสนอผู้อำนวยการโดยตรง</option></select></label>
- <label className="drop">เลือก PDF ได้หลายไฟล์<input type="file" multiple accept="application/pdf,.pdf" onChange={e=>{const files=Array.from(e.target.files||[]);set(old=>[...old,...files.map(file=>({file,request49:crypto.randomUUID(),fromSender:sender,subject:file.name.replace(/\.pdf$/i,''),referenceNo:'',documentType:'หนังสือทั่วไป',status:'ready' as const,message:''}))]);e.target.value=''}}/></label>
- {jobs.map(j=><fieldset className="job" key={j.request49} disabled={j.status==='ok'}><legend>{j.file.name}</legend><p role="status">{j.message}</p>
- {j.status!=='ok'&&<><div className="grid">{([['subject','เรื่อง'],['fromSender','จาก'],['referenceNo','เลขที่หนังสือ'],['documentType','ประเภท']] as const).map(([key,label])=><label key={key}>{label}<input required={key!=='referenceNo'} value={j[key]} onChange={e=>patch(j,{[key]:e.target.value})}/></label>)}</div>
- <button type="button" onClick={()=>ask(j)}><Spark/> อ่านด้วย WMK AI</button><button type="button" onClick={()=>set(jobs.filter(v=>v!==j))}>นำออก</button></>}</fieldset>)}
+ <div className={'drop602'+(drag?' dragging':'')} onDragOver={e=>{e.preventDefault();hover(true)}} onDragLeave={()=>hover(false)} onDrop={e=>{e.preventDefault();hover(false);add(e.dataTransfer.files)}}>
+ {icon('file')}<strong>ลากไฟล์ PDF มาวางที่นี่</strong><span>เลือกได้หลายฉบับในครั้งเดียว</span>
+ <input ref={picker} hidden type="file" multiple accept=".pdf,application/pdf" onChange={e=>{add(e.target.files);e.target.value=''}}/>
+ <button type="button" onClick={()=>picker.current?.click()}>{icon('plus')} เลือกไฟล์จากอุปกรณ์</button></div>
+ {jobs.length>0&&<h2>รายการหนังสือ · {jobs.length} ฉบับ</h2>}
+ {busy&&<div className="saving602" role="status"><progress/>{progress}</div>}
+ {result&&<p className="help601" role="status">{result}</p>}
+ {jobs.map(j=><fieldset className="file602" key={j.request49} disabled={j.status==='ok'}><legend>{j.file.name} · {Math.max(1,Math.round(j.file.size/1024)).toLocaleString('th-TH')} KB</legend><p role="status">{j.message}</p>
+ {j.status!=='ok'&&<><div className="grid">{([['subject','เรื่อง'],['fromSender','จาก'],['referenceNo','เลขที่หนังสือ']] as const).map(([key,label])=><label key={key}>{label}<input required={key!=='referenceNo'} value={j[key]} onChange={e=>patch(j,{[key]:e.target.value})}/></label>)}</div>
+ <div className="actions"><button type="button" onClick={()=>ask(j)}><Spark/> อ่านด้วย WMK AI</button><button type="button" onClick={()=>set(jobs.filter(v=>v!==j))}>นำออก</button></div></>}</fieldset>)}
  <button className="primary" disabled={!jobs.some(j=>j.status!=='ok')}>{busy?'กำลังนำเข้า…':jobs.some(j=>j.status==='failed')?'ลองใหม่เฉพาะไฟล์ที่ไม่สำเร็จ':'บันทึกหนังสือ'}</button></fieldset>{error&&<p role="alert">{error}</p>}
  {ai&&<Sheet title="อ่านหนังสือ" kind="assistant520" close={()=>ask(undefined)}><Assistant close={()=>ask(undefined)} q={{kind:'import',base,role:db.user.role,owner:db.user.userId,active:()=>live.current,prepare:async()=>parse(new Uint8Array(await ai.file.arrayBuffer())),known:db.all.map(d=>({no:d.recvNo,ref:d.referenceNo,subject:d.subject,sender:d.fromSender})),queue:[],call:rpc,jump:()=>{},file:ai.file,title:ai.file.name,apply:r=>patch(ai,{subject:r.subject||ai.subject,referenceNo:r.referenceNo||ai.referenceNo,fromSender:r.sender||ai.fromSender})}}/></Sheet>}</form>
 }

@@ -66,7 +66,7 @@ export function Login({enter,notice}:{enter:(s:Session)=>void;notice:string}){
  <div className="school">{logo?<img alt="" src={logo}/>:<Mark/>}{str(cfg.SCHOOL_NAME)||'โรงเรียนวัดแม่กะ'}</div>
  <div className="greeting"><small>WMK &nbsp; / &nbsp; SARABAN</small><h1>{str(cfg.WELCOME_TEXT)||'ยินดีต้อนรับ'}</h1>{cfg.SHOW_ANNOUNCEMENT===true&&<p>{str(cfg.ANNOUNCEMENT)}</p>}</div>
  </section>
- <section className="access"><header><span className="eyebrow">WMK &nbsp; / &nbsp; 6.0.1</span>{cfg.SHOW_CLOCK!==false&&<Clock/>}</header>
+ <section className="access"><header><span className="eyebrow">WMK &nbsp; / &nbsp; 6.0.2</span>{cfg.SHOW_CLOCK!==false&&<Clock/>}</header>
  <div className="entrance">
  {!list?<><Mark/><h2>{str(cfg.SYSTEM_NAME)||'ระบบสารบรรณอิเล็กทรอนิกส์'}</h2><p>เลือกชื่อของคุณเพื่อเข้าสู่หน้าทำงาน</p>
  <label className="share601"><input type="checkbox" checked={share} onChange={e=>remember(e.target.checked)}/> ใช้เซสชันนี้ในแท็บใหม่บนเครื่องส่วนตัว</label>

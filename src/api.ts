@@ -27,7 +27,7 @@ async function invoke(method:Method,args:unknown[]):Promise<unknown>{
  if(!navigator.onLine)throw Error('ออฟไลน์ กรุณาเชื่อมต่อแล้วลองอีกครั้ง')
  if(!native){
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('ตรวจสอบ URL ของ Apps Script')
-  bridge??=new AppsScriptBridge({gasWebAppUrl:url,appVersion:'6.0.1',bridgeTimeoutMs:window.WMK_CONFIG?.bridgeTimeoutMs})
+  bridge??=new AppsScriptBridge({gasWebAppUrl:url,appVersion:'6.0.2',bridgeTimeoutMs:window.WMK_CONFIG?.bridgeTimeoutMs})
   const current=bridge
   try{await current.connect()}catch(e){current.dispose();if(bridge===current)bridge=undefined;throw e}
   return current.call(method,...args)

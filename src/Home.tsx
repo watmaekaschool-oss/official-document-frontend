@@ -77,7 +77,7 @@ function Volume({dates,today,teacher}:{dates:string[],today:string,teacher:boole
 function Ring({rows,p}:{rows:Entry[],p:HomeData}){
  const counts=p.stages.map(s=>rows.filter(d=>p.stage(d)===s).length)
  const total=rows.length,parts=counts.map(n=>total?n*100/total:0)
- const colors=['#5174dc','#ea941c','#119579']
+ const colors=['var(--wine)','#da9624','var(--ring602)']
  return <div className="box591 status591"><h2>สถานะหนังสือ{p.teacher?'ของฉัน':'รับ'}</h2>
  <div className="statusBody591"><div className="donut591">
  <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -107,7 +107,7 @@ export function Home({p}:{p:HomeData}){
  {p.teacher?<button onClick={()=>p.go('acknowledged',true)}>{icon('acknowledged')}<span>รับทราบแล้ว<b>{num(p.items.find(t=>t[0]==='acknowledged')?.[2].length||0)} ฉบับ</b></span></button>:<button onClick={()=>p.go("paper",true)}>{icon("leaf")}<span>ประหยัดกระดาษ<b>{p.sheets}</b></span></button>}
  </div>
  <div className="box591 shortcuts591"><h2>ทางลัด</h2><div>
- {p.clerk&&<button onClick={()=>p.go("upload",true)}>{icon('plus')}เลขรับและนำเข้า</button>}
+ {p.clerk&&<button onClick={()=>p.go("receive",true)}>{icon('plus')}เลขรับและนำเข้า</button>}
  <button onClick={()=>p.go('all',true)}>{icon('all')}{p.teacher?'หนังสือของฉัน':'ทะเบียนหนังสือรับ'}</button>
 
  <a href="https://wmk-cal2.vercel.app/" target="_blank" rel="noopener noreferrer">{icon('calendar')}ปฏิทินโรงเรียน</a>
