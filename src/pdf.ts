@@ -9,7 +9,14 @@ export interface Page{
 export interface Pdf{numPages:number;getPage:(i:number)=>Promise<Page>;destroy:()=>Promise<void>}
 type Engine={GlobalWorkerOptions:{workerSrc:string};getDocument:(x:object)=>{promise:Promise<Pdf>;destroy:()=>Promise<void>;onPassword?:()=>void}}
 const dir=base+'/assets/pdfjs-5.6.205/'
-export function warmPdf():Promise<Engine>{return import(/* @vite-ignore */dir+'pdf.min.mjs')}
+let requested603=false
+export function warmPdf():Promise<Engine>{
+ if(!requested603&&navigator.onLine){
+  requested603=true
+  const link=document.createElement('link')
+  link.rel='prefetch';link.href=dir+'pdf.worker.min.mjs';link.as='script';document.head.append(link)
+ }
+ return import(/* @vite-ignore */dir+'pdf.min.mjs')}
 export async function parse(data:Uint8Array){
  const lib:Engine=await warmPdf()
  lib.GlobalWorkerOptions.workerSrc=dir+'pdf.worker.min.mjs'
@@ -30,15 +37,18 @@ declare const PDFLib:typeof import('pdf-lib')
 declare const JSZip:typeof import('jszip')
 export async function pdfLib(){await library('pdf-lib');return PDFLib}
 export async function zip(){await library('zip');return new JSZip()}
-export async function acknowledge(rpc:Rpc,docId:string){
+export async function acknowledge(rpc:Rpc,docId:string,cached?:Record<string,unknown>){
+ const hint=cached?.modified603&&cached.base64&&cached.fileId?{id:docId,fileId:cached.fileId,modified:cached.modified603,size:cached.size}:undefined
  async function sign(){
-  const s=obj(await rpc('getAcknowledgementSigningData',docId))
+  const s=obj(await rpc('getAcknowledgementSigningData',hint||docId))
   if(s.success!==true)throw Error('ตรวจสอบสิทธิ์รับทราบไม่สำเร็จ')
   if(s.alreadyAcknowledged)return
   if(s.legacy){await rpc('acknowledgeLegacyDocument',docId);return}
   const slot=s.slot as Slot
   if(!slot||![slot.x,slot.y,slot.width,slot.height,slot.pageIndex].every(Number.isFinite)||!s.expectedFileId)throw Error('ช่องลายเซ็นไม่สมบูรณ์')
-  const lib=await pdfLib(),pdf=await lib.PDFDocument.load(str(obj(s.file).base64))
+  const content=s.reuse603&&hint?.fileId===s.expectedFileId?str(cached?.base64):str(obj(s.file).base64)
+  if(!content)throw Error('กรุณาเปิดไฟล์ฉบับล่าสุดใหม่')
+  const lib=await pdfLib(),pdf=await lib.PDFDocument.load(content)
   const sig=str(s.signatureDataUrl)
   if(!/^data:image\/(png|jpe?g);base64,/.test(sig))throw Error('กรุณาตรวจสอบลายเซ็นกับธุรการ')
   const image=await (/image\/png/.test(sig)?pdf.embedPng(sig):pdf.embedJpg(sig))

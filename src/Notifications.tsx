@@ -2,7 +2,7 @@ import type {Method} from './methods'
 import {useEffect,useState} from 'react'
 import type {TeacherTelegramRow as Teacher} from './types'
 type Rpc=<T>(method:Method,...args:unknown[])=>Promise<T>
-type Public={chatId:string,enabled:boolean,executiveEnabled?:boolean,configured:boolean,tokenConfigured:boolean}
+type Public={chatId:string,enabled:boolean,configured:boolean,tokenConfigured:boolean}
 type Result={sent:number,failed:number,skipped:number,message?:string}
 type Tab='teachers'|'public'|'reminder'
 type Props={rpc:Rpc,docId:string,initial:Tab}
@@ -34,6 +34,26 @@ function Row({teacher:t,rpc}:{teacher:Teacher,rpc:Rpc}){
  <button disabled={dirty||!saved.enabled} onClick={()=>action('test')}>ทดสอบส่ง</button>
  {saved.botTokenConfigured&&<button onClick={()=>action('clear')}>ล้างค่า</button>}<span role="status">{status}</span></div></fieldset>
 }
+function Queue603({rpc}:{rpc:Rpc}){
+ const [jobs,set]=useState<{jobId:string;state:string;no:string;sent:number;skipped:number;at:number}[]>([]),[msg,say]=useState(''),[rev,refresh]=useState(0)
+ const states:Record<string,string>={queued:'รอส่ง',sending:'กำลังส่ง',sent:'ส่งแล้ว',review:'ตรวจสอบก่อนส่งซ้ำ',skipped:'ข้ามการส่ง'}
+ useEffect(()=>{
+  let active=true,timer=0
+  void rpc<{jobs:typeof jobs}>('getDeliveryStatus603').then(v=>{
+   if(!active)return
+   set(v.jobs);say('')
+   if(v.jobs.some(j=>['queued','sending'].includes(j.state)))timer=window.setTimeout(()=>refresh(n=>n+1),12000)
+  }).catch(()=>{if(active)say('อ่านสถานะไม่ได้ โปรดตรวจสอบรุ่น Apps Script')})
+  return()=>{active=false;clearTimeout(timer)}
+ },[rpc,rev])
+ return <details className="queue603"><summary>สถานะส่งหนังสือ · {jobs.filter(j=>j.state==='review').length} รายการต้องตรวจสอบ</summary>
+ <button type="button" onClick={()=>refresh(n=>n+1)}>อัปเดตสถานะ</button>
+ <p role="status">{msg||(!jobs.length?'ยังไม่มีรายการ':'ตรวจกลุ่มปลายทางก่อนส่งซ้ำหากมีรายการผิดพลาด')}</p>
+ <ul>{jobs.map(j=><li key={j.jobId}><span>{j.no} · {new Date(j.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})}</span>
+ <strong data-state={j.state}>{states[j.state]} · สำเร็จ {j.sent} กลุ่ม · ข้าม {j.skipped}</strong>
+ {j.state==='queued'&&<button type="button" onClick={()=>void rpc('runDelivery603',j.jobId).then(()=>refresh(n=>n+1)).catch(()=>say('ตรวจสอบคิวก่อนดำเนินการต่อ'))}>ส่งคิวนี้</button>}</li>)}</ul></details>
+}
+
 export function Center({rpc,docId,initial}:Props){
  const [tab,select]=useState(initial),[teachers,list]=useState<Teacher[]>([]),[query,search]=useState('')
  const [pub,setPub]=useState<Public>(),[body,write]=useState(''),[token,setToken]=useState(''),[dirty,mark]=useState(false)
@@ -52,7 +72,7 @@ export function Center({rpc,docId,initial}:Props){
    lock(true);say('กำลังดำเนินการ…')
    try{
     if(kind==='save'){
-     setPub(await rpc<Public>('savePublicAnnouncementSettingsV5',{enabled:pub.enabled,executiveEnabled:false,chatId:pub.chatId,botToken:token}))
+     setPub(await rpc<Public>('savePublicAnnouncementSettingsV5',{enabled:pub.enabled,chatId:pub.chatId,botToken:token}))
      mark(false);setToken('');say('บันทึกการตั้งค่าแล้ว')
     }else if(kind==='send'){
       await rpc('sendPublicAnnouncementV5',{message:body});write('');say('ส่งประชาสัมพันธ์แล้ว')
@@ -62,7 +82,7 @@ export function Center({rpc,docId,initial}:Props){
     }
    }catch(e){say((e as Error).message)}finally{lock(false)}
  }
- return <section className="tg500"><h2>การแจ้งเตือน Telegram</h2>
+ return <section className="tg500"><h2>การแจ้งเตือน Telegram</h2>{!docId&&<Queue603 rpc={rpc}/>}
  <nav>{(['teachers','public','reminder'] as Tab[]).filter(t=>t!=='reminder'||docId).map(t=><button key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{select(t);if(pub)say('')}}>{t==='public'?'ประชาสัมพันธ์และเวียนครู':t==='teachers'?'รายชื่อครู ('+teachers.length+')':'เตือนผู้รับ'}</button>)}</nav>
  {!pub&&status!=='กำลังโหลด…'&&<button onClick={()=>refresh(v=>v+1)}>โหลดอีกครั้ง</button>}
  {pub&&<><div hidden={tab!=='teachers'}>

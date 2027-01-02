@@ -13,7 +13,7 @@ export interface TeacherTelegramRow { userId:string; name:string; username:strin
 export interface RuntimeConfig { gasWebAppUrl:string; appVersion:string; bridgeTimeoutMs?:number; }
 export type Obj=Record<string,unknown>
 export interface Session {token:string;user:WmkUser;seed?:unknown}
-export type Doc=WmkDocument & {due49?:string;referenceNo?:string;remindedAt?:string;closed49?:string;documentType?:string;operationMode?:string;row492?:number}
+export type Doc=WmkDocument & {referenceNo?:string;remindedAt?:string;closed49?:string;documentType?:string;operationMode?:string;row492?:number}
 export type Dashboard={user:WmkUser;all:Doc[];action:Doc[];inbox:Doc[];acknowledged:Doc[];revision:string;rules:Obj}
 export type Slot={pageIndex:number;slot:number;x:number;y:number;width:number;height:number;angle:number}
 export type Notice={id:string;title:string;docId:string;body:string;read:boolean}

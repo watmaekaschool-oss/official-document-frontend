@@ -14,3 +14,7 @@ dist/
 .DS_Store
 .vscode/
 tailwind-build.css
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+wmk-saraban-4cbe4-*.json

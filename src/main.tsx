@@ -4,7 +4,6 @@ import {Signature} from './Signature'
 import {Login} from './Login'
 import {DashboardView} from './Dashboard'
 import {client,dashboard,guest,native,errorText} from './api'
-import {clearAssistant} from './Assistant'
 import {resetChecks} from './Studio'
 import {clear} from './PdfCache'
 import type {Session} from './types'
@@ -20,7 +19,7 @@ function App(){
  const leave=useCallback((reason='',publish=true)=>{
   const t=current.current
   if(!t)return
-  current.current='';store('');set(undefined);say(reason);clear();clearAssistant();resetChecks();touched.current=true
+  current.current='';store('');set(undefined);say(reason);clear();resetChecks();touched.current=true
   if(publish){
    void hash(t).then(id=>channel.current?.postMessage({type:'logout',id})).catch(()=>{})
    void guest('logout',t).catch(()=>say('ออกจากระบบบนเครื่องแล้ว โปรดตรวจอุปกรณ์ที่เชื่อมต่อเมื่อออนไลน์'))
@@ -33,7 +32,7 @@ function App(){
    if(!alive||touched.current||!token||current.current)return
    start(true)
    try{
-    const seed=await client(token)('getDashboardDocuments','','wmk450','wmk49')
+    const seed=await client(token)('getDashboardDocuments','','wmk450','wmk610')
     if(alive&&!current.current&&!touched.current)enter({token,user:dashboard(seed).user,seed})
    }catch(e){if(alive){store('');say(errorText(e))}}finally{if(alive)start(false)}
   }

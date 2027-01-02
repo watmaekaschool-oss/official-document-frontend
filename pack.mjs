@@ -14,29 +14,31 @@ for(const name of ['sarabun','noto-sans-thai']){
 }
 write(dest+'style.css',css+'\n'+read('src/ui.css','utf8'))
 let licenses=''
-for(const name of ['sweetalert2','html2canvas','jszip','pdf-lib','react','react-dom','tailwindcss','@fontsource/sarabun','@fontsource/noto-sans-thai','scheduler','tesseract.js','tesseract.js-core','@tesseract.js-data/tha','@tesseract.js-data/eng']){
+for(const name of ['firebase','@firebase/app','@firebase/auth','@firebase/database','@firebase/util','@firebase/logger','@firebase/component','tslib','idb','sweetalert2','html2canvas','jszip','pdf-lib','react','react-dom','tailwindcss','@fontsource/sarabun','@fontsource/noto-sans-thai','scheduler']){
+ if(!list(lib).includes(name.split('/')[0]))continue
  const doc=list(lib+name).find(s=>/^(license|ofl)([.].*)?$/i.test(s))
  if(doc)licenses+='\n\n'+name+'\n'+read(lib+name+'/'+doc,'utf8')
 }
 write(dest+'THIRD-PARTY.txt',licenses)
 write('dist/.nojekyll','')
-const ai=dest+'ai/'
-for(const n of ['tesseract.min.js','worker.min.js'])copy(lib+'tesseract.js/dist/'+n,ai+n)
-for(const n of ['tha','eng'])copy(lib+'@tesseract.js-data/'+n+'/4.0.0_best_int/'+n+'.traineddata.gz',ai+n+'.traineddata.gz')
-for(const n of ['tesseract-core-lstm.wasm.js','tesseract-core-simd-lstm.wasm.js'])copy(lib+'tesseract.js-core/'+n,ai+n)
 import {transform} from 'esbuild'
-for (const [entry,outfile] of Object.entries({'workers/sw.ts':'dist/sw.js','workers/analyse.ts':ai+'analyse.js','workers/model.ts':ai+'model.js','src/engine.ts':ai+'engine.mjs'})){
- const result=await transform(read(entry,'utf8'),{loader:'ts',sourcefile:entry,format:entry==='src/engine.ts'?'esm':'iife',target:'es2022',minify:true,legalComments:'inline'})
+for (const [entry,outfile] of Object.entries({'workers/sw.ts':'dist/sw.js'})){
+ const result=await transform(read(entry,'utf8'),{loader:'ts',sourcefile:entry,format:'iife',target:'es2022',minify:true,legalComments:'inline'})
  write(outfile,result.code)
 }
 
+// Use one canonical ES module URL for both the entry and deferred screens.
+const main=list(dest+'chunks').find(n=>/^main-[\w-]+\.js$/.test(n))
+if(!main)throw Error('Missing main module')
+write('dist/index.html',read('dist/index.html','utf8').replace('</head>','<link rel="modulepreload" href="./v590/chunks/'+main+'"></head>'))
+write('dist/sw.js',read('dist/sw.js','utf8').replace('./v590/alert.js','./v590/alert.js').replace('wmk192.png"','wmk192.png","./v590/chunks/'+main+'"'))
 // Refresh the browser cache when the GitHub Actions build changes.
 if (/^[a-f0-9]{40}$/i.test(process.env.GITHUB_SHA || '')) {
  const revision = process.env.GITHUB_SHA.slice(0,12)
  for (const file of ['dist/index.html','dist/sw.js']) {
    const current=read(file,'utf8')
-   const tagged=current.replace(/\?v=602b?\b/g,'?v='+revision)
-     .replaceAll('wmk-static-602-r1','wmk-static-'+revision)
+   const tagged=current.replace(/\?v=610\b/g,'?v='+revision)
+     .replaceAll('wmk-static-610-r1','wmk-static-'+revision)
    write(file,tagged)
  }
 }

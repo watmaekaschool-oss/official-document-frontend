@@ -1,7 +1,7 @@
 {
   "name": "wmk-saraban-v6",
   "private": true,
-  "version": "6.0.2",
+  "version": "6.1.0",
   "type": "module",
   "scripts": {
     "build": "tsc -b && vite build --configLoader runner && node pack.mjs",
@@ -14,23 +14,21 @@
   "dependencies": {
     "@fontsource/noto-sans-thai": "6.0.0",
     "@fontsource/sarabun": "6.0.0",
-    "@tesseract.js-data/eng": "^1.0.0",
-    "@tesseract.js-data/tha": "^1.0.0",
+    "firebase": "12.9.0",
     "html2canvas": "1.4.1",
     "jszip": "3.10.1",
     "pdf-lib": "^1.17.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "sweetalert2": "11.26.35",
-    "tailwindcss": "3.4.17",
-    "tesseract.js": "^6.0.1"
+    "tailwindcss": "3.4.17"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",
+    "esbuild": "0.25.12",
     "typescript": "~5.8.3",
-    "vite": "^6.3.5",
-    "esbuild": "0.25.12"
+    "vite": "^6.3.5"
   }
 }
