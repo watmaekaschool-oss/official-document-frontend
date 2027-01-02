@@ -4,14 +4,13 @@ import type {Obj,Dashboard,WmkUser} from './types'
 import type {Method} from './methods'
 import {icon} from './Desk'
 import {Operations} from './Operations'
-import {Policy} from './Assistant'
 import {Sheet,useTask} from './Common'
 type Props={rpc:Rpc;db:Dashboard;user:WmkUser;refresh:()=>Promise<void>}
-const menu:Record<string,string>={getLoginActivityLog:'ประวัติเข้าระบบ',pin:'เปลี่ยน PIN',people49:'บุคลากร',listExecutiveUsersForPinReset:'รีเซ็ต PIN',getApplicationSettings:'ค่าเริ่มต้นการรับหนังสือ',getLoginAdmin:'หน้าเข้าสู่ระบบ',getWmkWorkLinks:'ลิงก์งาน',getBackupHistory:'สำรองข้อมูล',getSystemHealth499:'สถานะระบบ',checkDuplicateRegistry:'ตรวจรายการซ้ำ',runPdfIntegrityCheck:'ตรวจ PDF',getTelegramNotificationSettings:'ข้อความแจ้งเตือน',ai:'WMK AI',listUsersForAdmin:'สิทธิ์บัญชี'}
+const menu:Record<string,string>={getLoginActivityLog:'ประวัติเข้าระบบ',pin:'เปลี่ยน PIN',people49:'บุคลากร',listExecutiveUsersForPinReset:'รีเซ็ต PIN',getApplicationSettings:'ค่าเริ่มต้นการรับหนังสือ',getLoginAdmin:'หน้าเข้าสู่ระบบ',getWmkWorkLinks:'ลิงก์งาน',getBackupHistory:'สำรองข้อมูล',getSystemHealth499:'สถานะระบบ',checkDuplicateRegistry:'ตรวจรายการซ้ำ',runPdfIntegrityCheck:'ตรวจ PDF',getTelegramNotificationSettings:'ข้อความแจ้งเตือน',listUsersForAdmin:'สิทธิ์บัญชี'}
 const groups602=[
  {label:'บัญชีของฉัน',glyph:'gear',items:['getLoginActivityLog','pin']},
  {label:'บุคลากร',glyph:'people',items:['people49','listExecutiveUsersForPinReset','listUsersForAdmin']},
- {label:'ระบบสารบรรณ',glyph:'file',items:['getApplicationSettings','getLoginAdmin','getWmkWorkLinks','getTelegramNotificationSettings','ai']},
+ {label:'ระบบสารบรรณ',glyph:'file',items:['getApplicationSettings','getLoginAdmin','getWmkWorkLinks','getTelegramNotificationSettings']},
  {label:'ดูแลข้อมูล',glyph:'archive',items:['getBackupHistory','getSystemHealth499','checkDuplicateRegistry','runPdfIntegrityCheck']}
 ]
 export function Settings({back,...props}:Props&{back:()=>void}){
@@ -30,25 +29,30 @@ export function Settings({back,...props}:Props&{back:()=>void}){
  {!list.length&&<p>ไม่พบเมนูที่ค้นหา</p>}<button onClick={back}>{icon('prev')} กลับหน้าหลัก</button></>:
  <><button onClick={()=>show('')}>{icon('prev')} กลับไปเลือกเมนู</button><h2>{menu[tab]}</h2>
  {tab==='getSystemHealth499'&&<Operations rpc={props.rpc} admin/>}
- {tab==='ai'?<Policy call={props.rpc}/>:<Section key={tab} {...props} tab={tab}/>}</>}</section></div></main></div>
+ {<Section key={tab} {...props} tab={tab}/>}</>}</section></div></main></div>
 }
 
-export function Receive602({rpc,notify,back}:{rpc:Rpc;notify:(s:string)=>void;back:()=>void}){
+export function Receive602({rpc,notify,back,revision}:{revision:string;rpc:Rpc;notify:(s:string)=>void;back:()=>void}){
+ const [dirty,edit]=useState(false),[changed,signal]=useState(false)
  const [last,setLast]=useState(''),[year,setYear]=useState(''),[old,remember]=useState<Obj>(),[done,saved]=useState('')
  const {run,busy,error}=useTask()
  async function load(){
   const v=obj(await rpc('getApplicationSettings',true,'wmk491'))
   const [next,y]=str(v.nextReceive601).split('/')
-  if(!next||!y||!v.receive602)throw Error('กรุณาอัปเดต Apps Script เป็น 6.0.2')
-  remember(obj(v.receive602));setLast(String(Number(next)-1));setYear(y)
+  if(!next||!y||!v.receive602)throw Error('กรุณาอัปเดต Apps Script เป็น 6.1.0')
+  signal(false);edit(false);remember(obj(v.receive602));setLast(String(Number(next)-1));setYear(y)
  }
- useEffect(()=>{void run(load)},[rpc])
+ useEffect(()=>{
+  if(dirty||busy){signal(true);return}
+  void run(load)
+ },[rpc,revision])
  return <form className="panel receive602" onSubmit={e=>{e.preventDefault();if(!old||!confirm('ให้หนังสือฉบับถัดไปใช้เลข '+(Number(last)+1)+'/'+year+' หรือไม่'))return
  void run(async()=>{saved('');const res=obj(await rpc('saveReceiveSettings',{lastNumber:last,year,expectedYear:old.year,expectedLast:old.lastNumber}))
  if(res.success!==true)throw Error('บันทึกไม่สำเร็จ')
- remember(obj(res.receive));const msg='บันทึกแล้ว · เลขรับถัดไป '+str(obj(res.receive).nextNumber);saved(msg);notify(msg)})}}>
+ edit(false);signal(false);remember(obj(res.receive));const msg='บันทึกแล้ว · เลขรับถัดไป '+str(obj(res.receive).nextNumber);saved(msg);notify(msg)})}}>
  <h2>ปรับเลขรับและปีทะเบียน</h2><p>กรอกเลขล่าสุดที่ใช้แล้ว หากต้องการเริ่มที่ 1 ให้กรอก 0</p>
- <fieldset disabled={!old||busy}><div className="grid"><label>เลขรับล่าสุด<input type="number" inputMode="numeric" required min="0" max="999999999" value={last} onChange={e=>{setLast(e.target.value);saved('')}}/></label>
+ {changed&&<p role="status">ทะเบียนมีการอัปเดต ระบบเก็บค่าที่กำลังแก้ไว้ <button type="button" disabled={busy} onClick={()=>run(load)}>โหลดค่าล่าสุดแทน</button></p>}
+ <fieldset disabled={!old||busy} onChange={()=>edit(true)}><div className="grid"><label>เลขรับล่าสุด<input type="number" inputMode="numeric" required min="0" max="999999999" value={last} onChange={e=>{setLast(e.target.value);saved('')}}/></label>
  <label>ปี พ.ศ.<input type="number" inputMode="numeric" required min="2500" max="3000" value={year} onChange={e=>{setYear(e.target.value);saved('')}}/></label></div>
  <p className="help601">เลขรับถัดไป <strong>{last&&year?String(Number(last)+1)+'/'+year:'—'}</strong></p>
  <div className="actions"><button type="button" onClick={back}>กลับหน้าหลัก</button><button className="primary">บันทึกเลขรับ</button></div></fieldset>

@@ -62,10 +62,6 @@ export const methods = {
   "docId",
   "expectedFileId"
  ],
- "recordRecentDocument": [
-  "sessionToken",
-  "docId"
- ],
  "getMySignaturePreview": [
   "sessionToken"
  ],
@@ -140,9 +136,6 @@ export const methods = {
  "saveTelegramNotificationSettings": [
   "sessionToken",
   "payload"
- ],
- "sendTelegramAdminTest": [
-  "sessionToken"
  ],
  "remindRecipientsV5": [
   "sessionToken",
@@ -220,9 +213,6 @@ export const methods = {
   "sessionToken",
   "targetSessionId"
  ],
- "getUserDocumentPrefs": [
-  "sessionToken"
- ],
  "enrollSignature601": [
   "sessionToken",
   "image"
@@ -230,18 +220,6 @@ export const methods = {
  "getBulkDocumentFiles": [
   "sessionToken",
   "docIds"
- ],
- "wmkGetPaperStats": [
-  "sessionToken"
- ],
- "wmkStartPaperSync": [
-  "sessionToken",
-  "runNow"
- ],
- "wmkRecordPdfPageCount": [
-  "sessionToken",
-  "docId",
-  "count"
  ],
  "getWmkWorkLinks": [
   "sessionToken"
@@ -257,10 +235,6 @@ export const methods = {
  "saveReceiveSettings": [
   "sessionToken",
   "payload"
- ],
- "saveRules49": [
-  "token",
-  "p"
  ],
  "people49": [
   "token"
@@ -286,12 +260,6 @@ export const methods = {
  "team49": [
   "token"
  ],
- "changeDue49": [
-  "token",
-  "id",
-  "previous",
-  "date"
- ],
  "remindPending450": [
   "token",
   "id",
@@ -309,10 +277,6 @@ export const methods = {
  ],
  "getPendingRecipientDetails49": [
   "token"
- ],
- "toggleFavoriteDocument": [
-  "sessionToken",
-  "docId"
  ],
  "exportDirectorInkAudit": [
   "sessionToken",
@@ -334,17 +298,17 @@ export const methods = {
   "token",
   "p"
  ],
- "saveBrowserAI530": [
-  "token",
-  "params"
- ],
- "assistantStatus520": [
-  "token",
-  "request"
- ],
  "getTelegramDispatchStampPage": [
   "sessionToken",
   "docId"
- ]
+ ],
+ "getDeliveryStatus603": [
+  "sessionToken"
+ ],
+ "runDelivery603": [
+  "sessionToken",
+  "jobId"
+ ],
+ "getRealtime610": ["sessionToken"]
 } as const
 export type Method = keyof typeof methods

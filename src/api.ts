@@ -27,7 +27,7 @@ async function invoke(method:Method,args:unknown[]):Promise<unknown>{
  if(!navigator.onLine)throw Error('ออฟไลน์ กรุณาเชื่อมต่อแล้วลองอีกครั้ง')
  if(!native){
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw Error('ตรวจสอบ URL ของ Apps Script')
-  bridge??=new AppsScriptBridge({gasWebAppUrl:url,appVersion:'6.0.2',bridgeTimeoutMs:window.WMK_CONFIG?.bridgeTimeoutMs})
+  bridge??=new AppsScriptBridge({gasWebAppUrl:url,appVersion:'6.1.0',bridgeTimeoutMs:window.WMK_CONFIG?.bridgeTimeoutMs})
   const current=bridge
   try{await current.connect()}catch(e){current.dispose();if(bridge===current)bridge=undefined;throw e}
   return current.call(method,...args)
@@ -96,8 +96,15 @@ export function download(blob:Blob,name:string){
  const url=URL.createObjectURL(blob),a=document.createElement('a')
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
-export function bytes(encoded:string){return Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))}
-export const dateKey=(s?:string)=>s&&Number.isFinite(Date.parse(s))?new Date(s).toLocaleDateString('sv-SE',{timeZone:'Asia/Bangkok'}):''
+export function bytes(encoded:string){
+ const native=(Uint8Array as typeof Uint8Array & {fromBase64?:(s:string)=>Uint8Array}).fromBase64
+ if(native)return native.call(Uint8Array,encoded)
+ const binary=atob(encoded),out=new Uint8Array(binary.length)
+ for(let i=0;i<binary.length;i++)out[i]=binary.charCodeAt(i)
+ return out
+}
+const bangkokDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'})
+export const dateKey=(s?:string)=>{const t=s?Date.parse(s):NaN;return Number.isFinite(t)?bangkokDate.format(t):''}
 export const stages=['ลงรับแล้ว','กำลังดำเนินการ','เสร็จสิ้นแล้ว']
 export const done=(d:Doc)=>d.currentRole==='สิ้นสุด'||d.status.includes('ยุติเรื่อง')||!!d.recipientCount&&Number(d.ackCount)>=d.recipientCount
 export const stage=(d:Doc)=>stages[done(d)?2:d.status==='รอธุรการประทับตรา'?0:1]

@@ -47,9 +47,6 @@ function localRead(method,args){
  if(method==='chooseWmkProfile410')return {success:true,token:'local-'+args[1],user:profile(args[1]),dashboard:dashboard(args[1])}
  if(method==='getDashboardDocuments')return dashboard(Number(String(args[0]).split('-')[1]))
  if(method==='getNotificationCenter')return {notifications:[]}
- if(method==='getUserDocumentPrefs')return {favorites:[],recent:[]}
- if(method==='reportData49')return {pages:{},byDoc:{}}
- if(method==='wmkGetPaperStats')return {totalPages:0}
  if(method==='care590'&&args[1]?.op==='list')return {docs:[],backups:[],storage:{}}
  if(method==='logout')return true
  throw Error('โหมดพัฒนาในเครื่อง ไม่มีการเชื่อมต่อระบบจริง')

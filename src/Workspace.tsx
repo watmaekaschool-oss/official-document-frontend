@@ -1,26 +1,27 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {base,bytes,errorText,obj,role,rows,str,type Rpc} from './api'
+import {bytes,errorText,obj,role,rows,str,type Rpc} from './api'
 import type {Doc,Dashboard,Obj,DispatchCommand,StampCommand} from './types'
 import {Sheet,useTask} from './Common'
 import {icon} from './Desk'
 import {acknowledge,preview601,warmPdf,parse,type Pdf,type View} from './pdf'
-import {acquire,release,clear,response,recordPages,mayWarm602,prefetch602} from './PdfCache'
+import {acquire,release,clear,response,mayWarm602,prefetch602} from './PdfCache'
 import {PageView,Layer} from './Pages'
-import {makeStamp,compose,type Box,type Ink} from './Stamp'
-import {Assistant,Spark} from './Assistant'
+import {makeStamp,compose,type Box,type Ink,type Stroke} from './Stamp'
 import {Details} from './Details'
 
-type Props={adjacent?:Doc;notice:string;working:boolean;perform:()=>void;doc:Doc;rpc:Rpc;db:Dashboard;close:()=>void;move:(delta:number)=>void;saved:(msg:string,next:boolean)=>Promise<void>}
-export function Workspace({adjacent,notice,working,perform,doc,rpc,db,close,move,saved}:Props){
+type Props={deliver:(id:string,no:string)=>void;adjacent?:Doc;notice:string;working:boolean;perform:()=>void;doc:Doc;rpc:Rpc;db:Dashboard;close:()=>void;move:(delta:number)=>void;saved:(msg:string,next:boolean)=>Promise<void>}
+const emptyInk:Stroke[]=[]
+export function Workspace({deliver,adjacent,notice,working,perform,doc,rpc,db,close,move,saved}:Props){
  const [pdf,show]=useState<Pdf>(),[n,page]=useState(1),[v,view]=useState<View>(),[scale,zoom]=useState(1),[rotation,rotate]=useState(0)
  const [file,set]=useState<Obj>({}),[people,list]=useState<Obj[]>([]),[sig,image]=useState<HTMLImageElement>(),[admin,force]=useState(false)
  const [panel,tab]=useState(''),[note,write]=useState(''),[department,dept]=useState(''),[choices,mark]=useState<string[]>([]),[ink,draw]=useState<Ink>({}),[pen,toggle]=useState(false),[color,tint]=useState('#1254c0'),[width,weight]=useState(3)
- const [type,route]=useState('บางคน'),[priority,level]=useState('ปกติ'),[ids,pick]=useState<string[]>([]),[review,confirm]=useState(false),[ai,ask]=useState(false)
+ const [type,route]=useState('บางคน'),[priority,level]=useState('ปกติ'),[ids,pick]=useState<string[]>([]),[review,confirm]=useState(false)
  const [positions,place]=useState<Box[]>([{x:.57,y:.07,page:1,size:160},{x:.05,y:.44,page:1,size:194},{x:.05,y:.74,page:1,size:270}])
  const {busy,error,warn,run}=useTask(),live=useRef(true),opened=useRef(false),start=useRef([0,0,0,0])
  const stampPage=useRef(0),started602=useRef(0),received602=useRef(0)
  const {docId}=doc,permissions=obj(file.permissions),current=obj(file.document),source=str(obj(file.file).base64),expectedFileId=str(current.currentFileId)
  const canStamp=working&&permissions.canStamp===true,dispatch=working&&permissions.canDispatch===true,acting=str(permissions.actingRole)||db.user.role,clerk=role(acting)==='ธุรการ',director=acting==='ผู้อำนวยการ',me=db.user
+ const changed610=!!(expectedFileId&&doc.currentFileId&&expectedFileId!==doc.currentFileId)
  const finish=type==='ยุติเรื่อง',editing=panel==='edit',hasInk=Object.values(ink).some(a=>a.length)
  const targets=people.filter(p=>!finish&&(type==='บางคน'?ids.includes(str(p.userId)):type!=='ประชาสัมพันธ์ครู'||p.role==='ครู'))
  const change=(i:number,p:Box)=>place(old=>old.map((b,j)=>i===j?p:b))
@@ -52,7 +53,7 @@ export function Workspace({adjacent,notice,working,perform,doc,rpc,db,close,move
   return()=>{active=false;live.current=false;release(parsed)}
  },[docId,admin,rpc,working])
  useEffect(()=>{
-  if(!v||working||!adjacent||!mayWarm602())return
+  if(!v||!adjacent||!mayWarm602())return
   const timer=window.setTimeout(()=>{if(mayWarm602())void prefetch602(rpc,adjacent,db.revision,me.userId)},650)
   return()=>clearTimeout(timer)
  },[!!v,adjacent?.docId,working,rpc,db.revision,me.userId])
@@ -60,10 +61,9 @@ export function Workspace({adjacent,notice,working,perform,doc,rpc,db,close,move
   view(next)
   if(opened.current)return
   opened.current=true
-  console.info('WMK PDF 6.0.2',{waitMs:Math.round(received602.current-started602.current),renderMs:Math.round(performance.now()-received602.current),totalMs:Math.round(performance.now()-started602.current)})
-  if(pdf&&me.role==='ธุรการ')recordPages(rpc,doc,pdf.numPages)
-  void rpc('markDocumentOpenedFast',docId,expectedFileId).catch(e=>warn(errorText(e)))
-  void rpc('recordRecentDocument',docId).catch(()=>{})
+  console.info('WMK PDF 6.1.0',{waitMs:Math.round(received602.current-started602.current),renderMs:Math.round(performance.now()-received602.current),totalMs:Math.round(performance.now()-started602.current)})
+  const proof=file.openHint603?{id:expectedFileId,row:doc.row492||0}:expectedFileId
+  void rpc('markDocumentOpenedFast',docId,proof).catch(e=>{if(live.current)warn(errorText(e))})
  }
  const stamps=useMemo(()=>{
   if(!editing)return []
@@ -78,6 +78,7 @@ export function Workspace({adjacent,notice,working,perform,doc,rpc,db,close,move
  function jump(i:number){if(pdf&&i>=1&&i<=pdf.numPages&&i!==n){view(undefined);page(i)}}
  function changePanel(p:string){if(!dirty())return;toggle(false);if(rotation){view(undefined);rotate(0)}tab(panel===p?'':p)}
  async function save(){
+  if(changed610){warn("มีไฟล์ใหม่ กรุณาเปิดเอกสารอีกครั้ง");return}
   if(!pdf||!editing||!expectedFileId||(!canStamp&&!dispatch))return
   if(dispatch&&!finish&&!targets.length)throw Error('กรุณาเลือกผู้รับ')
   if(canStamp&&!sig&&!admin)throw Error('โหลดลายเซ็นไม่สำเร็จ ตรวจสอบลายเซ็นก่อนบันทึก')
@@ -102,8 +103,9 @@ export function Workspace({adjacent,notice,working,perform,doc,rpc,db,close,move
   }
   if(result.success!==true)throw Error('ตรวจผลในทะเบียนก่อนดำเนินการอีกครั้ง')
   const tg=obj(result.telegramResult)
+  if(tg.queued&&tg.jobId){extra+=' · รอส่ง Telegram';deliver(str(tg.jobId),doc.recvNo)}
   if(tg.counts)extra+=' · ส่งภาพ '+str(obj(tg.counts).photo)+' กลุ่ม · PDF '+str(obj(tg.counts).document)+' กลุ่ม'
-  if(tg.failed||tg.skipped||tg.reason)extra+=' · Telegram '+(str(tg.reason)||('ไม่สำเร็จ '+(Number(tg.failed)||0)+' ข้าม '+(Number(tg.skipped)||0)))
+  if(tg.failed||tg.skipped||tg.reason||tg.success===false)extra+=' · Telegram '+(str(tg.reason)||('ไม่สำเร็จ '+(Number(tg.failed)||0)+' ข้าม '+(Number(tg.skipped)||0)))
   if(obj(result.register521).status==='pending')extra+=' · ทะเบียนคุมรอซิงก์ โปรดตรวจ retryRegister521 โดยไม่จ่ายซ้ำ'
   clear();await saved((finish&&dispatch?'ยุติเรื่องแล้ว':'บันทึกสำเร็จ')+extra,!admin&&!tg.failed&&tg.success!==false)
  }
@@ -115,9 +117,10 @@ export function Workspace({adjacent,notice,working,perform,doc,rpc,db,close,move
  }
  const limit=(s:number)=>zoom(Math.max(.6,Math.min(4,s)))
  return <Sheet title={doc.recvNo+' · '+doc.subject} kind="workspace" locked={busy} close={()=>{if(dirty())close()}}>
- {busy&&<div role="status" className="saving602"><progress/> กำลังบันทึก กรุณารอสักครู่…</div>}
+ {changed610&&!busy&&<p role="alert">มีไฟล์ฉบับใหม่ กรุณาปิดแล้วเปิดอีกครั้งก่อนบันทึก</p>}
+ {busy&&<div role="status"  className="saving602"><progress/> กำลังบันทึก กรุณารอสักครู่…</div>}
  {!busy&&notice&&<div role="status" className="saved602">{notice}</div>}
- <div className="toolbar" inert={busy}>
+ <div className="toolbar" inert={busy||changed610}>
  {!working&&(permissions.canStamp===true||permissions.canDispatch===true||db.inbox.some(d=>d.docId===docId))&&<button className="primary" onClick={perform}>{permissions.canDispatch?'จ่ายเรื่อง':permissions.canStamp?'ประทับตรา':'ดำเนินการ'}</button>}
  <strong className="mode601">{working?'ทำงาน':'อ่านอย่างเดียว'}</strong>
  <button aria-label="หน้าก่อน" disabled={n<=1} onClick={()=>jump(n-1)}>{icon('prev')}</button>
@@ -128,16 +131,15 @@ export function Workspace({adjacent,notice,working,perform,doc,rpc,db,close,move
  <button disabled={!pdf} onClick={()=>changePanel('info')}>รายละเอียด</button>
  <button aria-label="พิมพ์" disabled={!pdf} onClick={print}>{icon('print')}</button>
 
- <button disabled={!pdf} onClick={()=>ask(true)}><Spark/> AI</button>
- {working&&db.inbox.some(d=>d.docId===docId)&&<button className="primary" disabled={busy||!pdf||editing} onClick={()=>window.confirm('ลงนามรับทราบหนังสือฉบับนี้')&&run(async()=>{await acknowledge(rpc,docId);clear();await saved('ลงนามแล้ว',false)})}>รับทราบ</button>}
+ {working&&db.inbox.some(d=>d.docId===docId)&&<button className="primary" disabled={busy||!pdf||editing} onClick={()=>window.confirm('ลงนามรับทราบหนังสือฉบับนี้')&&run(async()=>{await acknowledge(rpc,docId,obj(file.file));clear();await saved('ลงนามแล้ว',false)})}>รับทราบ</button>}
  {(canStamp||dispatch)&&<button className="primary" disabled={!v||busy} onClick={()=>changePanel('edit')}>{editing?'ปิดเครื่องมือ':dispatch?'จ่ายเรื่อง':'ประทับตรา'}</button>}
  {!working&&<><button onClick={()=>move(-1)}>ฉบับก่อน</button><button onClick={()=>move(1)}>ฉบับถัดไป</button></>}
  </div>
  {error&&<p role="alert">{error}</p>}
- <div className="workbody"><div className="scrollpdf" onTouchStart={e=>{const [a,b]=Array.from(e.touches);start.current=[a.clientX,a.clientY,b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0,scale]}} onTouchMove={e=>{const [a,b]=Array.from(e.touches);if(b&&start.current[2]&&!pen)limit(start.current[3]*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/start.current[2])}} onTouchEnd={e=>{const [x,y,d]=start.current,t=e.changedTouches[0];if(!busy&&!working&&!d&&scale<=1&&Math.abs(x-t.clientX)>100&&Math.abs(y-t.clientY)<55)move(x>t.clientX?1:-1)}}>
+ <div className="workbody" inert={changed610}><div className="scrollpdf" onTouchStart={e=>{const [a,b]=Array.from(e.touches);start.current=[a.clientX,a.clientY,b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0,scale]}} onTouchMove={e=>{const [a,b]=Array.from(e.touches);if(b&&start.current[2]&&!pen)limit(start.current[3]*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/start.current[2])}} onTouchEnd={e=>{const [x,y,d]=start.current,t=e.changedTouches[0];if(!busy&&!working&&!d&&scale<=1&&Math.abs(x-t.clientX)>100&&Math.abs(y-t.clientY)<55)move(x>t.clientX?1:-1)}}>
  {!pdf?<p role="status">{error?'ไม่สามารถเปิดไฟล์ได้':'กำลังโหลด PDF…'}</p>:<div className="paper" style={{width:'min('+scale*100+'%, '+scale*860+'px)'}}>
  <PageView key={n+'-'+rotation} n={n} pdf={pdf} turn={rotation} ready={ready} fail={warn}/>
- {editing&&v&&<Layer v={v} stamps={visible} move={(i,p)=>change(positions.indexOf(visible[i].pos),p)} lines={ink[n]||[]} change={a=>draw({...ink,[n]:a})} pen={pen} color={color} width={width}/>}</div>}
+ {editing&&v&&<Layer v={v} stamps={visible} move={(i,p)=>change(positions.indexOf(visible[i].pos),p)} lines={ink[n]||emptyInk} change={a=>draw({...ink,[n]:a})} pen={pen} color={color} width={width}/>}</div>}
  </div>
  {panel&&pdf&&<section className="tools">
  {panel==='pages'&&<div className="thumbs">{Array.from({length:Math.min(pdf.numPages,7)},(_,i)=>Math.max(1,Math.min(n-3,pdf.numPages-6))+i).map(i=><button key={i} aria-pressed={n===i} onClick={()=>jump(i)}><PageView n={i} mini pdf={pdf} fail={warn}/>{i}</button>)}<label>ไปหน้า<input type="number" min={1} max={pdf.numPages} onChange={e=>jump(+e.target.value)}/></label></div>}
@@ -162,6 +164,5 @@ export function Workspace({adjacent,notice,working,perform,doc,rpc,db,close,move
  {review&&<Sheet title="ตรวจสอบก่อนบันทึก" locked={busy} close={()=>confirm(false)}><div className="pad"><b>{doc.recvNo} · {doc.subject}</b><p>{dispatch?type+' · '+targets.length+' คน · '+priority:admin?'แก้ไขโดยไม่ส่งต่อ':'ประทับตราและส่งต่อ'}</p>
  {targets.map(p=><p key={str(p.userId)}>{str(p.name)}</p>)}{stamps.map((s,i)=><p key={i}>{s.slots?'กล่องทราบ':'ตรา'} หน้า {s.pos.page}</p>)}
  <button className="primary" disabled={busy} onClick={()=>{confirm(false);void run(save)}}>ยืนยันบันทึก</button></div></Sheet>}
- {ai&&pdf&&<Sheet title="WMK AI" kind="assistant520" close={()=>ask(false)}><Assistant close={()=>ask(false)} q={{kind:'document',owner:me.userId,base,known:[],queue:[],role:me.role,title:doc.subject,docId,fileId:expectedFileId,revision:expectedFileId,prepare:async()=>pdf,jump,active:()=>live.current,call:rpc,apply:editing&&canStamp?r=>write(r.draft||''):undefined}}/></Sheet>}
  </Sheet>
 }

@@ -6,7 +6,7 @@ export function Sheet({title,children,close,kind='',locked=false}:{title:string;
  const ref=useRef<HTMLDialogElement>(null)
  useEffect(()=>{const el=ref.current!;el.showModal();return()=>el.close()},[])
  return createPortal(<dialog className={'sheet '+kind} ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();if(!locked)close()}}>
- {!['care590','assistant520'].includes(kind)&&<header className="sheetTitle"><h2>{title}</h2><button aria-label="ปิด" disabled={locked} onClick={close}>{icon('close')}</button></header>}{children}</dialog>,document.body)
+ {!['care590'].includes(kind)&&<header className="sheetTitle"><h2>{title}</h2><button aria-label="ปิด" disabled={locked} onClick={close}>{icon('close')}</button></header>}{children}</dialog>,document.body)
 }
 export function useTask(){
  const running=useRef(false),[busy,set]=useState(false),[error,warn]=useState('')

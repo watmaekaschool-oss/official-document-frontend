@@ -1,13 +1,14 @@
-import {useState,useEffect,useRef,useCallback} from 'react'
+import {useState,useEffect,useRef,useCallback,useMemo} from 'react'
 import type {WmkDocument} from './types'
 import {icon} from './Desk'
 
-type Entry = WmkDocument & {due49?:string,remindedAt?:string}
+type Entry = WmkDocument & {remindedAt?:string}
 type Bucket=[string,string,Entry[]]
 export interface HomeData {
- sheets:string,items:Bucket[],teacher:boolean,clerk:boolean,stages:string[],stage:(d:Entry)=>string,
+ items:Bucket[],teacher:boolean,clerk:boolean,stages:string[],stage:(d:Entry)=>string,
  go:(tab:string,reset:boolean)=>void,filter:(status:string,day?:string)=>void,read:(id:string)=>void
 }
+const receiptOrder=new Intl.Collator('th',{numeric:true})
 const ymd=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'})
 const short=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium'})
 const months=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
@@ -91,8 +92,13 @@ function Ring({rows,p}:{rows:Entry[],p:HomeData}){
 }
 export function Home({p}:{p:HomeData}){
  const rows=p.items.find(t=>t[0]==='all')?.[2]||[]
- const today=day(Date.now()),dates=rows.map(d=>day(dateOf(d)))
- const recent=rows.slice().sort((a,b)=>((dateOf(b)||0)-(dateOf(a)||0))||b.recvNo.localeCompare(a.recvNo,'th',{numeric:true})).slice(0,5)
+ const today=day(Date.now())
+ const {dates,recent}=useMemo(()=>{
+  const dated=rows.map(d=>({d,t:dateOf(d)||0}))
+  const dates=dated.map(({t})=>t?day(t):'')
+  const recent=dated.sort((a,b)=>b.t-a.t||receiptOrder.compare(b.d.recvNo,a.d.recvNo)).slice(0,5).map(x=>x.d)
+  return {dates,recent}
+ },[rows])
  const urgent=rows.filter(d=>d.priority==='ด่วน').length
  const incomplete=p.teacher?(p.items.find(t=>t[0]==='inbox')?.[2]||[]).filter(d=>d.remindedAt).length:rows.filter(d=>Number(d.recipientCount)>0&&Number(d.ackCount)<Number(d.recipientCount)).length
  return <div className="home591">
@@ -104,7 +110,7 @@ export function Home({p}:{p:HomeData}){
  <button onClick={()=>p.filter('all',today)}>{icon('calendar')}<span>รับเข้าวันนี้<b>{num(dates.filter(d=>d===today).length)} ฉบับ</b></span></button>
  <button onClick={()=>p.filter('urgent')}>{icon('bolt')}<span>หนังสือด่วนทั้งหมด<b>{num(urgent)} ฉบับ</b></span></button>
  <button onClick={()=>p.filter(p.teacher?'notified':'incomplete')}>{icon('waiting')}<span>{p.teacher?'มีการเตือนซ้ำ':'รับทราบยังไม่ครบ'}<b>{num(incomplete)} ฉบับ</b></span></button>
- {p.teacher?<button onClick={()=>p.go('acknowledged',true)}>{icon('acknowledged')}<span>รับทราบแล้ว<b>{num(p.items.find(t=>t[0]==='acknowledged')?.[2].length||0)} ฉบับ</b></span></button>:<button onClick={()=>p.go("paper",true)}>{icon("leaf")}<span>ประหยัดกระดาษ<b>{p.sheets}</b></span></button>}
+ <button onClick={()=>p.go('acknowledged',true)}>{icon('acknowledged')}<span>{p.teacher?'รับทราบแล้ว':'มีผู้รับทราบแล้ว'}<b>{num(p.items.find(t=>t[0]==='acknowledged')?.[2].length||0)} ฉบับ</b></span></button>
  </div>
  <div className="box591 shortcuts591"><h2>ทางลัด</h2><div>
  {p.clerk&&<button onClick={()=>p.go("receive",true)}>{icon('plus')}เลขรับและนำเข้า</button>}
